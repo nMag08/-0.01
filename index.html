@@ -1,0 +1,2287 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ЖЕЛЕЗНЫЙ ПРОТОКОЛ — Сбалансированный SVG Терминал</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-base: #07090d;
+      --bg-panel: #10141c;
+      --bg-elevated: #171d28;
+      --accent-work: #ff3b30;
+      --accent-work-glow: rgba(255, 59, 48, 0.28);
+      --accent-rest: #00c7be;
+      --accent-rest-glow: rgba(0, 199, 190, 0.25);
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    body {
+      margin: 0;
+      background-color: var(--bg-base);
+      color: #f3f4f6;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow-x: hidden;
+    }
+
+    @media (min-width: 900px) {
+      html, body {
+        height: 100vh;
+        max-height: 100vh;
+        overflow: hidden;
+      }
+    }
+
+    body.zoom-85 { zoom: 0.85; }
+    body.zoom-75 { zoom: 0.75; }
+
+    .font-mono-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .state-work {
+      border-color: var(--accent-work) !important;
+      box-shadow: 0 0 42px var(--accent-work-glow);
+    }
+
+    .state-rest {
+      border-color: var(--accent-rest) !important;
+      box-shadow: 0 0 42px var(--accent-rest-glow);
+    }
+
+    .state-warmup {
+      border-color: #ff9f0a !important;
+      box-shadow: 0 0 36px rgba(255, 159, 10, 0.22);
+    }
+
+    .anatomy-silhouette {
+      fill: #121721;
+      stroke: #2c3749;
+      stroke-width: 1.5;
+    }
+
+    .muscle-group {
+      fill: url(#grad-inactive);
+      stroke: #323e52;
+      stroke-width: 0.9;
+      transition: fill 0.3s ease, stroke 0.3s ease;
+    }
+
+    .muscle-fiber {
+      fill: none;
+      stroke: rgba(255, 255, 255, 0.08);
+      stroke-width: 0.65;
+      stroke-linecap: round;
+      pointer-events: none;
+    }
+
+    @keyframes primaryMusclePulse {
+      0%, 100% {
+        filter: url(#neon-red-glow);
+        opacity: 1;
+      }
+      50% {
+        filter: url(#neon-red-glow-soft);
+        opacity: 0.84;
+      }
+    }
+
+    .muscle-primary {
+      fill: url(#grad-primary) !important;
+      stroke: #ff8fa3 !important;
+      stroke-width: 1.4 !important;
+      animation: primaryMusclePulse 1.5s infinite ease-in-out;
+    }
+
+    .muscle-secondary {
+      fill: url(#grad-secondary) !important;
+      stroke: #ffd166 !important;
+      stroke-width: 1.15 !important;
+      filter: url(#neon-amber-glow);
+      opacity: 0.95;
+    }
+
+    .btn-primary {
+      transition: transform 0.12s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .btn-primary:active {
+      transform: scale(0.98);
+    }
+
+    .timer-fluid {
+      font-size: clamp(2.3rem, 5.8vh, 4.2rem);
+    }
+    .target-fluid {
+      font-size: clamp(0.95rem, 2.05vh, 1.4rem);
+    }
+    .title-fluid {
+      font-size: clamp(1rem, 2.1vh, 1.4rem);
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0d1117;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #283141;
+      border-radius: 3px;
+    }
+  </style>
+</head>
+<body class="min-h-screen lg:h-screen flex flex-col justify-between overflow-x-hidden lg:overflow-hidden">
+
+  <!-- ВЕРХНЯЯ ПАНЕЛЬ СТАТУСА И УПРАВЛЕНИЯ -->
+  <header class="w-full shrink-0 border-b border-gray-800/90 bg-[#0c1017] px-4 py-2 flex flex-wrap items-center justify-between gap-2">
+    <div class="flex items-center gap-2.5">
+      <div class="w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse"></div>
+      <span class="font-extrabold tracking-wider text-sm md:text-base text-white">ЖЕЛЕЗНЫЙ ПРОТОКОЛ</span>
+      <span class="hidden sm:inline-block px-2.5 py-0.5 rounded-md text-[11px] font-extrabold uppercase tracking-wider bg-red-500/15 text-red-400 border border-red-500/30">
+        СБАЛАНСИРОВАННЫЙ КОМПЛЕКС • 11 ЭТАПОВ
+      </span>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <!-- Селектор быстрого перехода по этапам -->
+      <select id="header-jump-select" onchange="jumpToExercise(this.value)" class="hidden bg-gray-900 text-gray-200 text-xs font-semibold rounded-lg px-2.5 py-1 border border-gray-700 focus:outline-none focus:border-amber-500 cursor-pointer max-w-[220px] md:max-w-[320px]" title="Быстрый переход к любому этапу">
+      </select>
+
+      <div class="hidden xl:flex items-center gap-3 text-xs text-gray-400 mr-1">
+        <span>Сессий: <strong id="stat-total" class="text-white">0</strong></span>
+        <span>Серия: <strong id="stat-streak" class="text-emerald-400">0 дн.</strong></span>
+      </div>
+
+      <button id="btn-zoom" onclick="cycleZoom()" class="px-2.5 py-1 rounded-lg bg-gray-800 hover:bg-gray-700 text-xs font-semibold text-amber-300 border border-gray-700 transition cursor-pointer" title="Переключить масштаб интерфейса (100% / 85% / 75%)">
+        🔍 100%
+      </button>
+
+      <button onclick="AudioEngine.testSequence()" class="px-2.5 py-1 rounded-lg bg-gray-800 hover:bg-gray-700 text-xs font-semibold text-gray-200 border border-gray-700 transition flex items-center gap-1 cursor-pointer" title="Проверить гонг и сигнал окончания отдыха">
+        <span>🔔</span> Тест
+      </button>
+
+      <button id="btn-mute" onclick="toggleMute()" class="px-2.5 py-1 rounded-lg bg-gray-800 hover:bg-gray-700 text-xs font-semibold text-gray-200 border border-gray-700 transition cursor-pointer">
+        🔊 Звук ВКЛ
+      </button>
+
+      <button onclick="toggleFullscreen()" class="px-2.5 py-1 rounded-lg bg-gray-800 hover:bg-gray-700 text-xs font-semibold text-gray-200 border border-gray-700 transition cursor-pointer" title="Полноэкранный режим">
+        ⛶ Экран
+      </button>
+    </div>
+  </header>
+
+  <!-- ГЛАВНЫЙ КОНТЕЙНЕР -->
+  <main class="flex-1 min-h-0 w-full max-w-[1560px] mx-auto px-3 py-2 md:px-5 md:py-2.5 flex flex-col justify-center overflow-y-auto lg:overflow-hidden">
+
+    <!-- ЭКРАН 1: СТАРТОВЫЙ БРИФИНГ -->
+    <section id="screen-start" class="w-full max-w-6xl max-h-full mx-auto bg-[#10141c] border border-gray-800 rounded-2xl p-4 md:p-5 shadow-2xl flex flex-col justify-between overflow-hidden">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-2 border-b border-gray-800 pb-3 shrink-0">
+        <div>
+          <p class="text-[11px] font-bold uppercase tracking-widest text-amber-400 mb-0.5">АВТОНОМНЫЙ ТРЕНИРОВОЧНЫЙ ТЕРМИНАЛ • 100% ЧИСТЫЙ SVG</p>
+          <h1 class="text-lg md:text-2xl font-black text-white tracking-tight">СБАЛАНСИРОВАННАЯ ПРОГРАММА НА ВСЁ ТЕЛО (ГИРИ 10 И 14 КГ)</h1>
+          <p class="text-gray-400 mt-0.5 text-xs">Чередование мышечных групп без перегруза: Разогрев → Плечи → Ноги → Грудь → Поясница → Кор → Задняя дельта → Пайк → Бицепс → Заминка</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5 shrink-0 text-[10px] font-bold">
+          <span class="px-2 py-1 rounded bg-red-500/15 text-red-300 border border-red-500/30">База: отдых 60с</span>
+          <span class="px-2 py-1 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">Кор: 45с</span>
+          <span class="px-2 py-1 rounded bg-teal-500/15 text-teal-300 border border-teal-500/30">Изоляция: 35с</span>
+        </div>
+      </div>
+
+      <div class="my-2.5 flex-1 min-h-0 flex flex-col">
+        <div class="flex items-center justify-between mb-1.5 shrink-0">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-gray-400">Маршрут тренировки (11 этапов с распределением нагрузки)</h2>
+          <span class="text-xs font-mono-num text-gray-300 bg-gray-900 px-2.5 py-0.5 rounded border border-gray-800">~38–42 мин</span>
+        </div>
+        <div id="start-exercise-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-1.5 overflow-y-auto pr-1">
+          <!-- Генерируется через JS -->
+        </div>
+      </div>
+
+      <div class="pt-3 border-t border-gray-800 flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
+        <div class="text-xs text-gray-400 leading-snug">
+          <span class="text-white font-semibold">Управление с клавиатуры:</span> <kbd class="px-1.5 py-0.5 bg-gray-800 rounded border border-gray-700 text-gray-200">Пробел</kbd> — закрыть подход / пропустить отдых, <kbd class="px-1.5 py-0.5 bg-gray-800 rounded border border-gray-700 text-gray-200">P</kbd> — пауза, <kbd class="px-1.5 py-0.5 bg-gray-800 rounded border border-gray-700 text-gray-200">← / →</kbd> — переключить этап.
+        </div>
+        <button onclick="startWorkout()" class="btn-primary w-full sm:w-auto px-8 py-3 rounded-xl bg-red-600 hover:bg-red-500 text-white font-black text-base md:text-lg tracking-wide shadow-lg shadow-red-600/30 flex items-center justify-center gap-2.5 cursor-pointer">
+          <span>НАЧАТЬ ТРЕНИРОВКУ</span>
+          <span class="text-xl">▶</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ЭКРАН 2: АКТИВНАЯ ТРЕНИРОВКА -->
+    <section id="screen-workout" class="hidden w-full h-full min-h-0 flex-col gap-2.5">
+
+      <!-- Полоса прогресса -->
+      <div class="shrink-0 bg-[#10141c] border border-gray-800 rounded-xl px-4 py-2 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <span id="workout-phase-pill" class="px-2.5 py-0.5 rounded-md text-[11px] font-black uppercase tracking-wider bg-red-500/20 text-red-400 border border-red-500/40">
+            РАБОЧИЙ ПОДХОД
+          </span>
+          <span id="workout-step-counter" class="text-xs md:text-sm font-bold text-gray-300">
+            Этап 1 из 11
+          </span>
+        </div>
+
+        <div class="flex-1 max-w-lg mx-3 hidden sm:block">
+          <div class="w-full h-2 bg-gray-800 rounded-full overflow-hidden">
+            <div id="workout-progress-bar" class="h-full bg-gradient-to-r from-amber-500 to-red-500 transition-all duration-500" style="width: 9%"></div>
+          </div>
+        </div>
+
+        <button onclick="confirmAbortWorkout()" class="text-xs font-semibold text-gray-500 hover:text-red-400 transition px-2 py-0.5 cursor-pointer">
+          ✕ Прервать
+        </button>
+      </div>
+
+      <!-- ОСНОВНАЯ СЕТКА: 3 КОЛОНКИ -->
+      <div class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+
+        <!-- КОЛОНКА 1 (4/12): ПЛАВНАЯ ВЕКТОРНАЯ SVG-АНИМАЦИЯ АТЛЕТА -->
+        <div class="lg:col-span-4 min-h-0 bg-[#10141c] border border-gray-800 rounded-2xl p-3.5 flex flex-col justify-between">
+          <div class="flex items-center justify-between mb-1.5 shrink-0">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-gray-400 flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+              Биомеханика движения (SVG)
+            </span>
+            <span id="exercise-equipment-badge" class="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-amber-500/15 text-amber-400 border border-amber-500/30">
+              ГИРЯ 10 КГ
+            </span>
+          </div>
+
+          <div class="flex-1 min-h-[175px] max-h-[44vh] w-full bg-[#070a0f] rounded-xl border border-gray-800/90 flex items-center justify-center overflow-hidden relative">
+            <svg id="athlete-svg" viewBox="0 0 400 280" class="w-full h-full max-h-full">
+              <defs>
+                <linearGradient id="athlete-skin-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#475569"/>
+                  <stop offset="55%" stop-color="#334155"/>
+                  <stop offset="100%" stop-color="#1e293b"/>
+                </linearGradient>
+
+                <linearGradient id="athlete-torso-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#293548"/>
+                  <stop offset="100%" stop-color="#151c28"/>
+                </linearGradient>
+
+                <linearGradient id="athlete-active-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#ff758f"/>
+                  <stop offset="50%" stop-color="#ff2a4b"/>
+                  <stop offset="100%" stop-color="#a4133c"/>
+                </linearGradient>
+
+                <linearGradient id="athlete-sec-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#ffd166"/>
+                  <stop offset="55%" stop-color="#ff9f1c"/>
+                  <stop offset="100%" stop-color="#b35c00"/>
+                </linearGradient>
+
+                <linearGradient id="athlete-rest-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#5eead4"/>
+                  <stop offset="100%" stop-color="#0d9488"/>
+                </linearGradient>
+
+                <radialGradient id="kb-body-grad" cx="35%" cy="30%" r="70%">
+                  <stop offset="0%" stop-color="#64748b"/>
+                  <stop offset="55%" stop-color="#1e293b"/>
+                  <stop offset="100%" stop-color="#090d16"/>
+                </radialGradient>
+
+                <filter id="athlete-glow-red" x="-30%" y="-30%" width="160%" height="160%">
+                  <feGaussianBlur stdDeviation="3.5" result="blur"/>
+                  <feMerge>
+                    <feMergeNode in="blur"/>
+                    <feMergeNode in="SourceGraphic"/>
+                  </feMerge>
+                </filter>
+
+                <filter id="athlete-glow-teal" x="-30%" y="-30%" width="160%" height="160%">
+                  <feGaussianBlur stdDeviation="3" result="blur"/>
+                  <feMerge>
+                    <feMergeNode in="blur"/>
+                    <feMergeNode in="SourceGraphic"/>
+                  </feMerge>
+                </filter>
+              </defs>
+
+              <line x1="25" y1="238" x2="375" y2="238" stroke="#1e293b" stroke-width="2"/>
+              <rect x="55" y="235" width="290" height="5" rx="2.5" fill="#131a24"/>
+
+              <g id="svg-props-back"></g>
+              <circle id="svg-breath-ring" cx="200" cy="105" r="12" fill="none" stroke="#00c7be" stroke-width="1.8" opacity="0"/>
+
+              <g id="svg-athlete-body">
+                <path id="limb-thigh-l" d="" fill="url(#athlete-skin-grad)" stroke="#475569" stroke-width="1.2"/>
+                <path id="limb-calf-l" d="" fill="url(#athlete-skin-grad)" stroke="#475569" stroke-width="1.2"/>
+
+                <path id="limb-upperarm-l" d="" fill="url(#athlete-skin-grad)" stroke="#475569" stroke-width="1.2"/>
+                <path id="limb-forearm-l" d="" fill="url(#athlete-skin-grad)" stroke="#475569" stroke-width="1.2"/>
+
+                <path id="limb-torso" d="" fill="url(#athlete-torso-grad)" stroke="#475569" stroke-width="1.4"/>
+
+                <g id="svg-rear-delts-highlight" opacity="0">
+                  <circle id="rear-delt-l" cx="182" cy="92" r="8" fill="url(#athlete-active-grad)" stroke="#ff8fa3" stroke-width="1.2" filter="url(#athlete-glow-red)"/>
+                  <circle id="rear-delt-r" cx="218" cy="92" r="8" fill="url(#athlete-active-grad)" stroke="#ff8fa3" stroke-width="1.2" filter="url(#athlete-glow-red)"/>
+                </g>
+
+                <path id="limb-thigh-r" d="" fill="url(#athlete-skin-grad)" stroke="#475569" stroke-width="1.2"/>
+                <path id="limb-calf-r" d="" fill="url(#athlete-skin-grad)" stroke="#475569" stroke-width="1.2"/>
+
+                <g id="athlete-head-group" transform="translate(200, 66)">
+                  <circle cx="0" cy="0" r="14" fill="#273142" stroke="#64748b" stroke-width="1.8"/>
+                  <circle id="athlete-eye" cx="5" cy="-2" r="2.8" fill="#94a3b8"/>
+                </g>
+
+                <path id="limb-upperarm-r" d="" fill="url(#athlete-skin-grad)" stroke="#475569" stroke-width="1.2"/>
+                <path id="limb-forearm-r" d="" fill="url(#athlete-skin-grad)" stroke="#475569" stroke-width="1.2"/>
+              </g>
+
+              <g id="svg-props-front"></g>
+            </svg>
+
+            <div class="absolute top-2 left-2.5 right-2.5 flex items-center justify-between pointer-events-none">
+              <span id="svg-side-indicator" class="hidden text-[10px] font-mono-num font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                ВАРИАЦИЯ ПОДХОДА
+              </span>
+            </div>
+            <div class="absolute bottom-2 left-2.5 right-2.5 flex items-center justify-between pointer-events-none">
+              <span id="svg-phase-indicator" class="text-[10px] font-mono-num font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-black/75 text-gray-300 border border-gray-800">
+                ФАЗА: КОНЦЕНТРИЧЕСКОЕ УСИЛИЕ
+              </span>
+            </div>
+          </div>
+
+          <div class="mt-2 bg-[#171d28] rounded-xl p-2.5 border border-gray-800 shrink-0">
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <span class="text-[11px] font-bold uppercase text-amber-400/90">Техника и режим отдыха:</span>
+              <span id="exercise-load-badge" class="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase bg-red-500/15 text-red-300 border border-red-500/30">
+                БАЗА • ОТДЫХ 60 СЕК
+              </span>
+            </div>
+            <p id="exercise-cue" class="text-xs md:text-sm text-gray-200 leading-snug">
+              Держите корпус жёстким, поясницу без прогиба, работайте в подконтрольной амплитуде.
+            </p>
+          </div>
+        </div>
+
+        <!-- КОЛОНКА 2 (4/12): ЦЕНТРАЛЬНОЕ ТАБЛО (ТАЙМЕР, ОКОШКО СЛЕД. УПРАЖНЕНИЯ, ПОДХОДЫ, КНОПКИ) -->
+        <div id="central-board" class="lg:col-span-4 min-h-0 bg-[#10141c] border-2 border-red-500 rounded-2xl p-4 flex flex-col justify-between state-work transition-all duration-300">
+          
+          <div class="text-center shrink-0">
+            <div id="phase-banner" class="text-xs font-black uppercase tracking-[0.18em] text-red-400 mb-0.5">
+              ВЫПОЛНЯЙТЕ ПОДХОД
+            </div>
+            <h2 id="exercise-title" class="title-fluid font-black text-white leading-tight">
+              Бой с тенью
+            </h2>
+            <div id="set-variation-banner" class="mt-1 inline-block px-2.5 py-0.5 rounded-md text-xs font-extrabold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+              Подход 1: На ладонях или кулаках
+            </div>
+
+            <!-- КОМПАКТНОЕ ОКОШКО СЛЕДУЮЩЕГО УПРАЖНЕНИЯ -->
+            <div id="next-exercise-pill" class="mt-1.5 mx-auto max-w-full bg-[#161c27] border border-gray-700/90 rounded-lg px-3 py-1.5 flex items-center justify-center gap-1.5 text-xs shadow-inner">
+              <span class="text-amber-400 font-extrabold uppercase tracking-wider text-[10px] shrink-0">Далее:</span>
+              <span id="next-exercise-text" class="text-gray-200 font-bold truncate">Суставная разминка и динамическая растяжка (02:00)</span>
+            </div>
+          </div>
+
+          <!-- ИНДИКАТОР ПОДХОДОВ -->
+          <div class="my-1.5 flex flex-col items-center shrink-0">
+            <div class="text-[11px] font-bold uppercase tracking-widest text-gray-400 mb-1">
+              ПОДХОД <span id="current-set-num" class="text-white text-sm">1</span> ИЗ <span id="total-sets-num" class="text-white text-sm">3</span>
+            </div>
+            <div id="set-blocks-container" class="flex items-center gap-2.5">
+              <!-- Генерируется динамически -->
+            </div>
+          </div>
+
+          <!-- ГЛАВНОЕ ЦИФРОВОЕ ТАБЛО -->
+          <div class="my-1 flex-1 min-h-0 flex flex-col justify-center bg-[#07090d] border border-gray-800 rounded-2xl py-2.5 px-3 text-center relative overflow-hidden">
+            <div id="target-reps-display" class="target-fluid font-black text-amber-400 tracking-tight leading-tight">
+              14 ПОВТОРЕНИЙ
+            </div>
+            <div id="main-timer-display" class="font-mono-num timer-fluid font-extrabold text-white tracking-tight leading-none my-1">
+              00:00
+            </div>
+            <div id="timer-sub-label" class="text-[11px] font-bold uppercase tracking-widest text-gray-500">
+              ВРЕМЯ ПОДХОДА
+            </div>
+          </div>
+
+          <!-- КНОПКИ ДЕЙСТВИЯ -->
+          <div class="mt-2 flex flex-col gap-2 shrink-0">
+            <button id="btn-main-action" onclick="handleMainAction()" class="btn-primary w-full py-3.5 px-4 rounded-xl bg-red-600 hover:bg-red-500 text-white font-black text-base tracking-wide shadow-lg cursor-pointer flex items-center justify-center gap-2">
+              <span id="btn-main-action-text">ПОДХОД ВЫПОЛНЕН</span>
+              <span class="text-xs font-normal opacity-80">[Пробел]</span>
+            </button>
+
+            <div class="grid grid-cols-2 gap-2">
+              <button id="btn-pause-timer" onclick="togglePause()" class="py-2 px-3 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-200 font-bold text-xs border border-gray-700 transition cursor-pointer">
+                ⏸ Пауза (P)
+              </button>
+              <button id="btn-secondary-action" onclick="handleSecondaryAction()" class="py-2 px-3 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-300 font-bold text-xs border border-gray-700 transition cursor-pointer">
+                ⏭ Пропустить (→)
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- КОЛОНКА 3 (4/12): ДЕТАЛИЗИРОВАННАЯ АНАТОМИЧЕСКАЯ КАРТА МЫШЦ (ЧИСТЫЙ SVG) -->
+        <div class="lg:col-span-4 min-h-0 bg-[#10141c] border border-gray-800 rounded-2xl p-3.5 flex flex-col justify-between">
+          <div class="flex items-center justify-between mb-1.5 shrink-0">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-gray-400">Анатомическая карта мышц</span>
+            <div class="flex items-center gap-2.5 text-[10px] font-extrabold">
+              <span class="flex items-center gap-1 text-[#ff4d6d]">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#ff2a4b] shadow-[0_0_8px_#ff2a4b] inline-block"></span>ЦЕЛЕВЫЕ
+              </span>
+              <span class="flex items-center gap-1 text-[#ffb703]">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#ff9f1c] shadow-[0_0_6px_#ff9f1c] inline-block"></span>ВСПОМОГ.
+              </span>
+            </div>
+          </div>
+
+          <div class="flex-1 min-h-[175px] max-h-[44vh] w-full bg-[#070a0f] rounded-xl border border-gray-800/90 p-1 flex items-center justify-center overflow-hidden">
+            <svg viewBox="0 0 420 340" class="w-full h-full max-h-full">
+              <defs>
+                <linearGradient id="grad-inactive" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#262f3e"/>
+                  <stop offset="55%" stop-color="#19202c"/>
+                  <stop offset="100%" stop-color="#11161f"/>
+                </linearGradient>
+
+                <linearGradient id="grad-primary" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#ff758f"/>
+                  <stop offset="45%" stop-color="#ff2a4b"/>
+                  <stop offset="100%" stop-color="#a4133c"/>
+                </linearGradient>
+
+                <linearGradient id="grad-secondary" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#ffd166"/>
+                  <stop offset="50%" stop-color="#ff9f1c"/>
+                  <stop offset="100%" stop-color="#b35c00"/>
+                </linearGradient>
+
+                <filter id="neon-red-glow" x="-30%" y="-30%" width="160%" height="160%">
+                  <feGaussianBlur stdDeviation="4.5" result="blur1"/>
+                  <feGaussianBlur stdDeviation="2" result="blur2"/>
+                  <feMerge>
+                    <feMergeNode in="blur1"/>
+                    <feMergeNode in="blur2"/>
+                    <feMergeNode in="SourceGraphic"/>
+                  </feMerge>
+                </filter>
+
+                <filter id="neon-red-glow-soft" x="-20%" y="-20%" width="140%" height="140%">
+                  <feGaussianBlur stdDeviation="2" result="blur"/>
+                  <feMerge>
+                    <feMergeNode in="blur"/>
+                    <feMergeNode in="SourceGraphic"/>
+                  </feMerge>
+                </filter>
+
+                <filter id="neon-amber-glow" x="-20%" y="-20%" width="140%" height="140%">
+                  <feGaussianBlur stdDeviation="2.5" result="blur"/>
+                  <feMerge>
+                    <feMergeNode in="blur"/>
+                    <feMergeNode in="SourceGraphic"/>
+                  </feMerge>
+                </filter>
+              </defs>
+
+              <text x="105" y="16" fill="#64748b" font-size="10.5" font-weight="800" letter-spacing="1.5" text-anchor="middle">ПЕРЕДНЯЯ ПРОЕКЦИЯ</text>
+              <text x="315" y="16" fill="#64748b" font-size="10.5" font-weight="800" letter-spacing="1.5" text-anchor="middle">ЗАДНЯЯ ПРОЕКЦИЯ</text>
+
+              <!-- ВИД СПЕРЕДИ -->
+              <g id="anatomy-front">
+                <path d="M105,24 C114,24 120,31 120,41 C120,49 115,56 111,58 L113,68 L97,68 L99,58 C95,56 90,49 90,41 C90,31 96,24 105,24 Z" class="anatomy-silhouette"/>
+                <path d="M98,46 Q105,52 112,46 M95,69 Q105,74 115,69" fill="none" stroke="#334155" stroke-width="1"/>
+                <path d="M47,168 C44,174 44,183 48,187 C51,188 54,183 54,176 Z" class="anatomy-silhouette"/>
+                <path d="M163,168 C166,174 166,183 162,187 C159,188 156,183 156,176 Z" class="anatomy-silhouette"/>
+                <ellipse cx="88" cy="242" rx="8" ry="7" class="anatomy-silhouette"/>
+                <ellipse cx="122" cy="242" rx="8" ry="7" class="anatomy-silhouette"/>
+                <path d="M81,314 L74,327 C74,330 84,331 92,329 L93,314 Z" class="anatomy-silhouette"/>
+                <path d="M129,314 L136,327 C136,330 126,331 118,329 L117,314 Z" class="anatomy-silhouette"/>
+
+                <path d="M97,62 L81,71 L94,72 Z" data-muscle="traps" class="muscle-group"/>
+                <path d="M113,62 L129,71 L116,72 Z" data-muscle="traps" class="muscle-group"/>
+
+                <path d="M81,71 C69,73 63,83 64,96 C69,101 76,98 80,91 C82,84 82,76 81,71 Z" data-muscle="front_delts" class="muscle-group"/>
+                <path d="M129,71 C141,73 147,83 146,96 C141,101 134,98 130,91 C128,84 128,76 129,71 Z" data-muscle="front_delts" class="muscle-group"/>
+                <path d="M77,74 Q71,84 70,94 M133,74 Q139,84 140,94" class="muscle-fiber"/>
+
+                <path d="M82,72 L104,74 L104,84 L79,84 C79,79 80,75 82,72 Z" data-muscle="upper_chest" class="muscle-group"/>
+                <path d="M128,72 L106,74 L106,84 L131,84 C131,79 130,75 128,72 Z" data-muscle="upper_chest" class="muscle-group"/>
+                <path d="M83,77 L101,79 M127,77 L109,79" class="muscle-fiber"/>
+
+                <path d="M79,85 L104,85 L104,104 C93,106 82,102 79,94 Z" data-muscle="lower_chest" class="muscle-group"/>
+                <path d="M131,85 L106,85 L106,104 C117,106 128,102 131,94 Z" data-muscle="lower_chest" class="muscle-group"/>
+                <path d="M82,91 L101,92 M83,97 L101,98 M128,91 L109,92 M127,97 L109,98" class="muscle-fiber"/>
+
+                <path d="M78,98 L83,104 L82,126 L75,116 Z" data-muscle="lats" class="muscle-group"/>
+                <path d="M132,98 L127,104 L128,126 L135,116 Z" data-muscle="lats" class="muscle-group"/>
+
+                <path d="M64,97 C60,106 59,119 63,129 C69,130 74,123 76,112 C77,103 72,97 64,97 Z" data-muscle="biceps" class="muscle-group"/>
+                <path d="M146,97 C150,106 151,119 147,129 C141,130 136,123 134,112 C133,103 138,97 146,97 Z" data-muscle="biceps" class="muscle-group"/>
+                <path d="M67,103 L66,123 M143,103 L144,123" class="muscle-fiber"/>
+
+                <path d="M61,131 C55,141 51,155 49,167 L55,168 C60,157 65,144 67,132 Z" data-muscle="forearms" class="muscle-group"/>
+                <path d="M149,131 C155,141 159,155 161,167 L155,168 C150,157 145,144 143,132 Z" data-muscle="forearms" class="muscle-group"/>
+
+                <path d="M82,108 L92,108 L91,155 L80,145 Z" data-muscle="abs" class="muscle-group"/>
+                <path d="M128,108 L118,108 L119,155 L130,145 Z" data-muscle="abs" class="muscle-group"/>
+                <rect x="93" y="107" width="11" height="13" rx="3" data-muscle="abs" class="muscle-group"/>
+                <rect x="106" y="107" width="11" height="13" rx="3" data-muscle="abs" class="muscle-group"/>
+                <rect x="93" y="122" width="11" height="13" rx="3" data-muscle="abs" class="muscle-group"/>
+                <rect x="106" y="122" width="11" height="13" rx="3" data-muscle="abs" class="muscle-group"/>
+                <path d="M93,137 L104,137 L104,158 L95,152 Z" data-muscle="abs" class="muscle-group"/>
+                <path d="M117,137 L106,137 L106,158 L115,152 Z" data-muscle="abs" class="muscle-group"/>
+
+                <path d="M79,152 C74,175 74,208 80,234 L94,234 C99,208 101,180 102,163 Z" data-muscle="quads" class="muscle-group"/>
+                <path d="M131,152 C136,175 136,208 130,234 L116,234 C111,208 109,180 108,163 Z" data-muscle="quads" class="muscle-group"/>
+                <path d="M86,162 Q83,195 85,227 M93,172 Q91,202 92,229 M124,162 Q127,195 125,227 M117,172 Q119,202 118,229" class="muscle-fiber"/>
+
+                <path d="M79,250 C75,268 77,292 82,313 L92,313 C95,292 96,268 94,250 Z" data-muscle="calves" class="muscle-group"/>
+                <path d="M131,250 C135,268 133,292 128,313 L118,313 C115,292 114,268 116,250 Z" data-muscle="calves" class="muscle-group"/>
+              </g>
+
+              <line x1="210" y1="22" x2="210" y2="332" stroke="#1e293b" stroke-width="1.2" stroke-dasharray="4 4"/>
+
+              <!-- ВИД СЗАДИ -->
+              <g id="anatomy-back">
+                <path d="M315,24 C324,24 330,31 330,41 C330,49 325,55 322,57 L324,66 L306,66 L308,57 C305,55 300,49 300,41 C300,31 306,24 315,24 Z" class="anatomy-silhouette"/>
+                <path d="M257,168 C254,174 254,183 258,187 C261,188 264,183 264,176 Z" class="anatomy-silhouette"/>
+                <path d="M373,168 C376,174 376,183 372,187 C369,188 366,183 366,176 Z" class="anatomy-silhouette"/>
+                <path d="M291,314 L285,328 L302,328 L303,314 Z" class="anatomy-silhouette"/>
+                <path d="M339,314 L345,328 L328,328 L327,314 Z" class="anatomy-silhouette"/>
+
+                <path d="M307,61 L323,61 L338,72 L326,95 L315,107 L304,95 L292,72 Z" data-muscle="traps" class="muscle-group"/>
+                <path d="M315,64 L315,104 M301,75 L313,82 M329,75 L317,82" class="muscle-fiber"/>
+
+                <path d="M291,71 C279,73 273,83 274,95 C280,99 287,96 291,89 C293,82 293,75 291,71 Z" data-muscle="rear_delts" class="muscle-group"/>
+                <path d="M339,71 C351,73 357,83 356,95 C350,99 343,96 339,89 C337,82 337,75 339,71 Z" data-muscle="rear_delts" class="muscle-group"/>
+                <path d="M288,75 Q282,84 280,92 M342,75 Q348,84 350,92" class="muscle-fiber"/>
+
+                <path d="M291,89 L304,96 L313,109 L307,138 L292,132 C286,118 286,101 291,89 Z" data-muscle="lats" class="muscle-group"/>
+                <path d="M339,89 L326,96 L317,109 L323,138 L338,132 C344,118 344,101 339,89 Z" data-muscle="lats" class="muscle-group"/>
+                <path d="M292,99 L308,113 M293,111 L307,124 M338,99 L322,113 M337,111 L323,124" class="muscle-fiber"/>
+
+                <path d="M307,112 L314,112 L314,146 L304,143 Z" data-muscle="lower_back" class="muscle-group"/>
+                <path d="M323,112 L316,112 L316,146 L326,143 Z" data-muscle="lower_back" class="muscle-group"/>
+
+                <path d="M274,96 C269,106 269,120 273,130 C280,131 285,123 286,111 C287,102 282,96 274,96 Z" data-muscle="triceps" class="muscle-group"/>
+                <path d="M356,96 C361,106 361,120 357,130 C350,131 345,123 344,111 C343,102 348,96 356,96 Z" data-muscle="triceps" class="muscle-group"/>
+                <path d="M278,103 L276,123 M352,103 L354,123" class="muscle-fiber"/>
+
+                <path d="M271,131 C265,141 261,155 259,167 L265,168 C270,157 275,144 277,132 Z" data-muscle="forearms" class="muscle-group"/>
+                <path d="M359,131 C365,141 369,155 371,167 L365,168 C360,157 355,144 353,132 Z" data-muscle="forearms" class="muscle-group"/>
+
+                <path d="M292,138 C286,148 286,166 293,176 C303,180 312,175 314,165 L314,147 Z" data-muscle="glutes" class="muscle-group"/>
+                <path d="M338,138 C344,148 344,166 337,176 C327,180 318,175 316,165 L316,147 Z" data-muscle="glutes" class="muscle-group"/>
+                <path d="M294,154 Q303,160 311,156 M336,154 Q327,160 319,156" class="muscle-fiber"/>
+
+                <path d="M291,177 C286,195 286,218 291,238 L306,238 C310,218 311,195 311,177 Z" data-muscle="hamstrings" class="muscle-group"/>
+                <path d="M339,177 C344,195 344,218 339,238 L324,238 C320,218 319,195 319,177 Z" data-muscle="hamstrings" class="muscle-group"/>
+                <path d="M299,183 L298,231 M331,183 L332,231" class="muscle-fiber"/>
+
+                <path d="M289,246 C284,264 286,284 292,313 L303,313 C307,284 308,264 305,246 Z" data-muscle="calves" class="muscle-group"/>
+                <path d="M341,246 C346,264 344,284 338,313 L327,313 C323,284 322,264 325,246 Z" data-muscle="calves" class="muscle-group"/>
+                <path d="M297,252 L297,288 M333,252 L333,288" class="muscle-fiber"/>
+              </g>
+            </svg>
+          </div>
+
+          <div class="mt-2 bg-[#171d28] rounded-xl p-2.5 border border-gray-800 shrink-0">
+            <p class="text-[11px] font-bold uppercase text-gray-400 mb-1">Работающие мышечные группы:</p>
+            <div id="muscle-tags-container" class="flex flex-wrap gap-1.5">
+              <!-- Генерируется через JS -->
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ЭКРАН 3: ЗАВЕРШЕНИЕ ТРЕНИРОВКИ -->
+    <section id="screen-complete" class="hidden w-full max-w-2xl mx-auto bg-[#10141c] border border-emerald-500/40 rounded-2xl p-6 md:p-8 text-center shadow-2xl">
+      <div class="w-20 h-20 rounded-full bg-emerald-500/20 border-2 border-emerald-500 flex items-center justify-center mx-auto mb-5 text-4xl">
+        🏆
+      </div>
+      <h2 class="text-3xl md:text-4xl font-black text-white">ВСЯ ПРОГРАММА ВЫПОЛНЕНА</h2>
+      <p id="complete-summary-text" class="text-gray-400 mt-2 text-lg">
+        Все 11 сбалансированных этапов завершены. Прогресс зафиксирован локально в браузере.
+      </p>
+
+      <div class="grid grid-cols-3 gap-3 my-8">
+        <div class="bg-[#070a0f] border border-gray-800 rounded-xl p-4">
+          <div class="text-xs text-gray-500 uppercase font-bold">Время сессии</div>
+          <div id="complete-duration" class="font-mono-num text-2xl font-black text-white mt-1">39:10</div>
+        </div>
+        <div class="bg-[#070a0f] border border-gray-800 rounded-xl p-4">
+          <div class="text-xs text-gray-500 uppercase font-bold">Всего тренировок</div>
+          <div id="complete-total-count" class="font-mono-num text-2xl font-black text-amber-400 mt-1">1</div>
+        </div>
+        <div class="bg-[#070a0f] border border-gray-800 rounded-xl p-4">
+          <div class="text-xs text-gray-500 uppercase font-bold">Серия</div>
+          <div id="complete-streak-count" class="text-xl font-black text-emerald-400 mt-1">1 дн.</div>
+        </div>
+      </div>
+
+      <button onclick="resetToHome()" class="btn-primary w-full py-4 px-8 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-lg tracking-wide cursor-pointer">
+        ВЕРНУТЬСЯ НА ГЛАВНУЮ
+      </button>
+    </section>
+
+  </main>
+
+  <!-- ПОДВАЛ -->
+  <footer class="w-full shrink-0 border-t border-gray-800/70 px-4 py-1.5 text-center text-[11px] text-gray-500 flex flex-wrap items-center justify-between gap-2">
+    <span>Автономный SVG-терминал (без Canvas) • Готов к GitHub Pages</span>
+    <span>Чередование нагрузки: Плечи • Ноги • Грудь • Поясница • Кор • Задняя дельта • Бицепс</span>
+  </footer>
+
+  <!-- МОДАЛЬНОЕ ОКНО ПОДТВЕРЖДЕНИЯ ПРЕРЫВАНИЯ -->
+  <div id="modal-abort" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-[#161b22] border border-gray-700 rounded-2xl max-w-md w-full p-6 shadow-2xl">
+      <h3 class="text-xl font-black text-white">Прервать текущую тренировку?</h3>
+      <p class="text-sm text-gray-400 mt-2">Текущая сессия не будет засчитана в статистику.</p>
+      <div class="mt-6 flex items-center justify-end gap-3">
+        <button onclick="closeAbortModal()" class="px-4 py-2.5 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-200 font-bold text-sm cursor-pointer">
+          Продолжить
+        </button>
+        <button onclick="executeAbortWorkout()" class="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-sm cursor-pointer">
+          Да, выйти
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * 1. СИНТЕЗАТОР ЗВУКА (WEB AUDIO API)
+     * ============================================================================
+     */
+    const AudioEngine = {
+      ctx: null,
+      muted: false,
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AudioCtx();
+        }
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      },
+
+      playGong() {
+        if (this.muted) return;
+        this.init();
+        const now = this.ctx.currentTime;
+
+        const frequencies = [110, 164.81, 220, 277.18, 415.3];
+        const gains = [0.55, 0.35, 0.25, 0.15, 0.08];
+
+        frequencies.forEach((freq, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gainNode = this.ctx.createGain();
+
+          osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
+          osc.frequency.setValueAtTime(freq, now);
+          osc.frequency.exponentialRampToValueAtTime(freq * 0.985, now + 2.8);
+
+          gainNode.gain.setValueAtTime(0.001, now);
+          gainNode.gain.linearRampToValueAtTime(gains[idx], now + 0.03);
+          gainNode.gain.exponentialRampToValueAtTime(0.0001, now + 3.0);
+
+          osc.connect(gainNode);
+          gainNode.connect(this.ctx.destination);
+
+          osc.start(now);
+          osc.stop(now + 3.1);
+        });
+      },
+
+      playRestStartChime() {
+        if (this.muted) return;
+        this.init();
+        const now = this.ctx.currentTime;
+
+        [523.25, 659.25].forEach((freq, i) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + i * 0.12);
+
+          gain.gain.setValueAtTime(0.001, now + i * 0.12);
+          gain.gain.linearRampToValueAtTime(0.22, now + i * 0.12 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.12 + 0.75);
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now + i * 0.12);
+          osc.stop(now + i * 0.12 + 0.8);
+        });
+      },
+
+      playRestEndBeep() {
+        if (this.muted) return;
+        this.init();
+        const now = this.ctx.currentTime;
+
+        [0, 0.22].forEach((offset) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(880, now + offset);
+          osc.frequency.setValueAtTime(1046.5, now + offset + 0.07);
+
+          gain.gain.setValueAtTime(0.001, now + offset);
+          gain.gain.linearRampToValueAtTime(0.35, now + offset + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.16);
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+
+          osc.start(now + offset);
+          osc.stop(now + offset + 0.18);
+        });
+      },
+
+      playCountdownTick() {
+        if (this.muted) return;
+        this.init();
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(620, now);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.16, now + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.08);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc.start(now);
+        osc.stop(now + 0.09);
+      },
+
+      testSequence() {
+        this.playGong();
+        setTimeout(() => this.playRestStartChime(), 900);
+        setTimeout(() => this.playRestEndBeep(), 1900);
+      }
+    };
+
+    /**
+     * ============================================================================
+     * 2. ЧИСТЫЙ SVG-РЕНДЕРЕР АТЛЕТА С ИНВЕРСНОЙ КИНЕМАТИКОЙ (БЕЗ CANVAS)
+     * ============================================================================
+     */
+    const SVGAthleteAnimator = {
+      rafId: null,
+      currentVisual: 'shadowbox',
+      mode: 'WORK',
+      startTime: performance.now(),
+      els: {},
+
+      init() {
+        this.els = {
+          thighL: document.getElementById('limb-thigh-l'),
+          calfL: document.getElementById('limb-calf-l'),
+          upperarmL: document.getElementById('limb-upperarm-l'),
+          forearmL: document.getElementById('limb-forearm-l'),
+          torso: document.getElementById('limb-torso'),
+          thighR: document.getElementById('limb-thigh-r'),
+          calfR: document.getElementById('limb-calf-r'),
+          upperarmR: document.getElementById('limb-upperarm-r'),
+          forearmR: document.getElementById('limb-forearm-r'),
+          headGroup: document.getElementById('athlete-head-group'),
+          eye: document.getElementById('athlete-eye'),
+          rearDeltsGroup: document.getElementById('svg-rear-delts-highlight'),
+          rearDeltL: document.getElementById('rear-delt-l'),
+          rearDeltR: document.getElementById('rear-delt-r'),
+          propsBack: document.getElementById('svg-props-back'),
+          propsFront: document.getElementById('svg-props-front'),
+          breathRing: document.getElementById('svg-breath-ring'),
+          sideLabel: document.getElementById('svg-side-indicator'),
+          phaseLabel: document.getElementById('svg-phase-indicator')
+        };
+        this.startLoop();
+      },
+
+      setExercise(visualId, phaseMode) {
+        this.currentVisual = visualId;
+        this.mode = phaseMode;
+        this.startTime = performance.now();
+      },
+
+      startLoop() {
+        if (this.rafId) cancelAnimationFrame(this.rafId);
+        const step = (now) => {
+          this.updateFrame(now);
+          this.rafId = requestAnimationFrame(step);
+        };
+        this.rafId = requestAnimationFrame(step);
+      },
+
+      easeSineCycle(t, periodSec) {
+        const phase = ((t % periodSec) / periodSec) * Math.PI * 2;
+        return 0.5 - 0.5 * Math.cos(phase);
+      },
+
+      solveIK(ax, ay, bx, by, len1, len2, bendDir = 1) {
+        const dx = bx - ax;
+        const dy = by - ay;
+        let dist = Math.hypot(dx, dy);
+        const maxReach = (len1 + len2) * 0.995;
+        const minReach = Math.abs(len1 - len2) + 1;
+        dist = Math.max(minReach, Math.min(maxReach, dist));
+
+        const baseAngle = Math.atan2(dy, dx);
+        const cosAngle = (len1 * len1 + dist * dist - len2 * len2) / (2 * len1 * dist);
+        const offsetAngle = Math.acos(Math.max(-1, Math.min(1, cosAngle)));
+        const jointAngle = baseAngle + bendDir * offsetAngle;
+
+        return {
+          x: ax + Math.cos(jointAngle) * len1,
+          y: ay + Math.sin(jointAngle) * len1
+        };
+      },
+
+      capsulePath(x1, y1, x2, y2, r1, r2) {
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const len = Math.hypot(dx, dy) || 0.001;
+        const nx = -dy / len;
+        const ny = dx / len;
+
+        const p1x = x1 + nx * r1, p1y = y1 + ny * r1;
+        const p2x = x2 + nx * r2, p2y = y2 + ny * r2;
+        const p3x = x2 - nx * r2, p3y = y2 - ny * r2;
+        const p4x = x1 - nx * r1, p4y = y1 - ny * r1;
+
+        return `M ${p1x.toFixed(1)} ${p1y.toFixed(1)} ` +
+               `L ${p2x.toFixed(1)} ${p2y.toFixed(1)} ` +
+               `A ${r2} ${r2} 0 0 1 ${p3x.toFixed(1)} ${p3y.toFixed(1)} ` +
+               `L ${p4x.toFixed(1)} ${p4y.toFixed(1)} ` +
+               `A ${r1} ${r1} 0 0 1 ${p1x.toFixed(1)} ${p1y.toFixed(1)} Z`;
+      },
+
+      setLimb(el, x1, y1, x2, y2, r1, r2, state = 'normal') {
+        if (!el) return;
+        el.setAttribute('d', this.capsulePath(x1, y1, x2, y2, r1, r2));
+        if (state === 'active') {
+          el.setAttribute('fill', 'url(#athlete-active-grad)');
+          el.setAttribute('stroke', '#ff8fa3');
+          el.setAttribute('filter', 'url(#athlete-glow-red)');
+        } else if (state === 'secondary') {
+          el.setAttribute('fill', 'url(#athlete-sec-grad)');
+          el.setAttribute('stroke', '#ffd166');
+          el.removeAttribute('filter');
+        } else if (state === 'rest') {
+          el.setAttribute('fill', 'url(#athlete-rest-grad)');
+          el.setAttribute('stroke', '#5eead4');
+          el.setAttribute('filter', 'url(#athlete-glow-teal)');
+        } else if (state === 'torso') {
+          el.setAttribute('fill', 'url(#athlete-torso-grad)');
+          el.setAttribute('stroke', '#475569');
+          el.removeAttribute('filter');
+        } else {
+          el.setAttribute('fill', 'url(#athlete-skin-grad)');
+          el.setAttribute('stroke', '#475569');
+          el.removeAttribute('filter');
+        }
+      },
+
+      setHead(x, y, tiltDeg = 0, lookDir = 1, showEye = true) {
+        if (!this.els.headGroup) return;
+        this.els.headGroup.setAttribute('transform', `translate(${x.toFixed(1)}, ${y.toFixed(1)}) rotate(${tiltDeg.toFixed(1)})`);
+        if (this.els.eye) {
+          this.els.eye.setAttribute('opacity', showEye ? '1' : '0');
+          this.els.eye.setAttribute('cx', (5 * lookDir).toFixed(1));
+        }
+      },
+
+      kettlebellSVG(x, y, angleDeg = 0, label = '14') {
+        return `
+          <g transform="translate(${x.toFixed(1)}, ${y.toFixed(1)}) rotate(${angleDeg.toFixed(1)})">
+            <path d="M -8 -9 A 8 8 0 0 1 8 -9" fill="none" stroke="#cbd5e1" stroke-width="3.6" stroke-linecap="round"/>
+            <circle cx="0" cy="3" r="12.5" fill="url(#kb-body-grad)" stroke="#ff9f1c" stroke-width="1.5"/>
+            <text x="0" y="6" fill="#fbbf24" font-size="8.5" font-weight="800" text-anchor="middle">${label}</text>
+          </g>
+        `;
+      },
+
+      pushupBarSVG(x, y) {
+        return `
+          <g>
+            <path d="M ${x - 13} ${y} L ${x - 10} ${y - 18} L ${x + 10} ${y - 18} L ${x + 13} ${y}" fill="none" stroke="#f59e0b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+            <line x1="${x - 8}" y1="${y - 18}" x2="${x + 8}" y2="${y - 18}" stroke="#ef4444" stroke-width="5.5" stroke-linecap="round"/>
+          </g>
+        `;
+      },
+
+      // ОТДЕЛЬНАЯ СПОКОЙНАЯ АНИМАЦИЯ ОТДЫХА
+      renderRestPose(t) {
+        const floorY = 238;
+        this.els.propsBack.innerHTML = '';
+        this.els.propsFront.innerHTML = '';
+        if (this.els.rearDeltsGroup) this.els.rearDeltsGroup.setAttribute('opacity', '0');
+        if (this.els.sideLabel) this.els.sideLabel.classList.add('hidden');
+
+        const breath = this.easeSineCycle(t, 4.4);
+        const weightShift = Math.sin(t * 1.75);
+        const swayX = weightShift * 6;
+        const bobY = Math.abs(weightShift) * 1.8 - breath * 2.2;
+
+        const hip = { x: 200 + swayX, y: 146 + bobY };
+        const shoulder = { x: 200 + swayX * 0.75, y: 86 + bobY - breath * 2 };
+
+        const liftL = Math.max(0, weightShift) * 2.5;
+        const liftR = Math.max(0, -weightShift) * 2.5;
+        const footL = { x: 174, y: floorY - 5 - liftL };
+        const footR = { x: 226, y: floorY - 5 - liftR };
+
+        const kneeL = {
+          x: (hip.x - 11 + footL.x) * 0.5 - 2.5,
+          y: (hip.y + footL.y) * 0.5 + liftL * 0.5
+        };
+        const kneeR = {
+          x: (hip.x + 11 + footR.x) * 0.5 + 2.5,
+          y: (hip.y + footR.y) * 0.5 + liftR * 0.5
+        };
+
+        this.setLimb(this.els.thighL, hip.x - 11, hip.y, kneeL.x, kneeL.y, 11, 8.5, 'normal');
+        this.setLimb(this.els.calfL, kneeL.x, kneeL.y, footL.x, footL.y, 8.5, 6.5, 'normal');
+        this.setLimb(this.els.thighR, hip.x + 11, hip.y, kneeR.x, kneeR.y, 11, 8.5, 'normal');
+        this.setLimb(this.els.calfR, kneeR.x, kneeR.y, footR.x, footR.y, 8.5, 6.5, 'normal');
+
+        this.setLimb(this.els.torso, hip.x, hip.y, shoulder.x, shoulder.y, 14.5 + breath * 1.2, 18.5 + breath * 2.5, 'torso');
+        this.setHead(shoulder.x, shoulder.y - 22, swayX * 0.35, 1, true);
+
+        if (this.els.breathRing) {
+          this.els.breathRing.setAttribute('cx', shoulder.x.toFixed(1));
+          this.els.breathRing.setAttribute('cy', (shoulder.y + 18).toFixed(1));
+          this.els.breathRing.setAttribute('r', (7 + breath * 9).toFixed(1));
+          this.els.breathRing.setAttribute('opacity', (0.35 + breath * 0.5).toFixed(2));
+        }
+
+        const isGetReady = appState.timerValue > 0 && appState.timerValue <= 5;
+        if (isGetReady) {
+          this.setLimb(this.els.upperarmL, shoulder.x - 18, shoulder.y + 4, shoulder.x - 24, shoulder.y + 28, 8.5, 7, 'secondary');
+          this.setLimb(this.els.forearmL, shoulder.x - 24, shoulder.y + 28, shoulder.x - 21, shoulder.y + 52, 7, 6, 'secondary');
+          this.setLimb(this.els.upperarmR, shoulder.x + 18, shoulder.y + 4, shoulder.x + 24, shoulder.y + 28, 8.5, 7, 'secondary');
+          this.setLimb(this.els.forearmR, shoulder.x + 24, shoulder.y + 28, shoulder.x + 21, shoulder.y + 52, 7, 6, 'secondary');
+
+          if (this.els.phaseLabel) {
+            this.els.phaseLabel.textContent = 'ВНИМАНИЕ: ПРИГОТОВИТЬСЯ К ЗАХОДУ!';
+            this.els.phaseLabel.style.color = '#fbbf24';
+          }
+        } else {
+          const armSwing = Math.sin(t * 1.75) * 2.2;
+          this.setLimb(this.els.upperarmL, shoulder.x - 18, shoulder.y + 4, shoulder.x - 23, shoulder.y + 33, 8.5, 6.8, 'normal');
+          this.setLimb(this.els.forearmL, shoulder.x - 23, shoulder.y + 33, shoulder.x - 21 - armSwing, shoulder.y + 62, 6.8, 5.5, 'rest');
+          this.setLimb(this.els.upperarmR, shoulder.x + 18, shoulder.y + 4, shoulder.x + 23, shoulder.y + 33, 8.5, 6.8, 'normal');
+          this.setLimb(this.els.forearmR, shoulder.x + 23, shoulder.y + 33, shoulder.x + 21 - armSwing, shoulder.y + 62, 6.8, 5.5, 'rest');
+
+          if (this.els.phaseLabel) {
+            const isInhale = Math.cos(((t % 4.4) / 4.4) * Math.PI * 2) < 0;
+            this.els.phaseLabel.textContent = isInhale ? 'ОТДЫХ: ГЛУБОКИЙ ВДОХ...' : 'ОТДЫХ: ПЛАВНЫЙ ВЫДОХ...';
+            this.els.phaseLabel.style.color = '#2dd4bf';
+          }
+        }
+      },
+
+      updateFrame(now) {
+        if (!this.els.torso) return;
+        const t = (now - this.startTime) / 1000;
+
+        // ЖЁСТКАЯ ИЗОЛЯЦИЯ ОТДЫХА
+        if (appState.phase === 'REST' || this.mode === 'REST') {
+          this.renderRestPose(t);
+          return;
+        }
+
+        if (this.els.breathRing) this.els.breathRing.setAttribute('opacity', '0');
+        if (this.els.rearDeltsGroup) this.els.rearDeltsGroup.setAttribute('opacity', '0');
+        if (this.els.sideLabel) this.els.sideLabel.classList.add('hidden');
+        this.els.propsBack.innerHTML = '';
+        this.els.propsFront.innerHTML = '';
+
+        const floorY = 238;
+        let effort = 0;
+
+        switch (this.currentVisual) {
+          case 'shadowbox': {
+            const beat = (t * 1.7) % 4;
+            const comboStep = Math.floor(beat);
+            const ext = Math.sin((beat - comboStep) * Math.PI);
+            const slip = (comboStep === 2 ? -1 : comboStep === 3 ? 1 : 0) * ext * 14;
+            const bounce = Math.abs(Math.sin(t * 5.2)) * 5;
+            effort = ext;
+
+            const hip = { x: 185 + slip * 0.4, y: 152 - bounce };
+            const shoulder = { x: 192 + slip, y: 94 - bounce };
+
+            const kneeL = this.solveIK(hip.x - 6, hip.y, 150, floorY - 6, 44, 44, -1);
+            const kneeR = this.solveIK(hip.x + 8, hip.y, 224, floorY - 6, 44, 44, -1);
+            this.setLimb(this.els.thighL, hip.x - 6, hip.y, kneeL.x, kneeL.y, 10, 8, 'normal');
+            this.setLimb(this.els.calfL, kneeL.x, kneeL.y, 150, floorY - 6, 8, 6, 'normal');
+            this.setLimb(this.els.thighR, hip.x + 8, hip.y, kneeR.x, kneeR.y, 10, 8, 'normal');
+            this.setLimb(this.els.calfR, kneeR.x, kneeR.y, 224, floorY - 6, 8, 6, 'normal');
+
+            this.setLimb(this.els.torso, hip.x, hip.y, shoulder.x, shoulder.y, 14, 17, 'torso');
+            this.setHead(shoulder.x + 5, shoulder.y - 22, slip * 0.8, 1, true);
+
+            let handL = { x: shoulder.x + 18, y: shoulder.y + 8 };
+            let handR = { x: shoulder.x + 22, y: shoulder.y + 4 };
+            let leftActive = false;
+            let rightActive = false;
+
+            if (comboStep === 0) {
+              handL = { x: shoulder.x + 18 + ext * 68, y: shoulder.y + 6 - ext * 8 };
+              leftActive = ext > 0.25;
+            } else if (comboStep === 1) {
+              handR = { x: shoulder.x + 22 + ext * 72, y: shoulder.y + 4 - ext * 6 };
+              rightActive = ext > 0.25;
+            } else if (comboStep === 2) {
+              handL = { x: shoulder.x + 20 + ext * 52, y: shoulder.y + 6 - ext * 22 };
+              leftActive = ext > 0.25;
+            } else {
+              handR = { x: shoulder.x + 22 + ext * 44, y: shoulder.y + 18 - ext * 44 };
+              rightActive = ext > 0.25;
+            }
+
+            const elbowL = this.solveIK(shoulder.x - 2, shoulder.y + 6, handL.x, handL.y, 34, 34, 1);
+            const elbowR = this.solveIK(shoulder.x + 4, shoulder.y + 4, handR.x, handR.y, 34, 34, 1);
+
+            this.setLimb(this.els.upperarmL, shoulder.x - 2, shoulder.y + 6, elbowL.x, elbowL.y, 9, 7, leftActive ? 'active' : 'normal');
+            this.setLimb(this.els.forearmL, elbowL.x, elbowL.y, handL.x, handL.y, 7, 6, leftActive ? 'secondary' : 'normal');
+            this.setLimb(this.els.upperarmR, shoulder.x + 4, shoulder.y + 4, elbowR.x, elbowR.y, 8, 7, rightActive ? 'active' : 'normal');
+            this.setLimb(this.els.forearmR, elbowR.x, elbowR.y, handR.x, handR.y, 7, 6, rightActive ? 'secondary' : 'normal');
+
+            if (this.els.sideLabel) {
+              const names = ['ЛЕВЫЙ ДЖЕБ', 'ПРАВЫЙ КРОСС', 'ЛЕВЫЙ ХУК + УКЛОН', 'ПРАВЫЙ АППЕРКОТ'];
+              this.els.sideLabel.textContent = names[comboStep];
+              this.els.sideLabel.classList.remove('hidden');
+            }
+            break;
+          }
+
+          case 'warmup':
+          case 'stretch': {
+            const isWarmup = this.currentVisual === 'warmup';
+            const dir = Math.sin(t * (isWarmup ? 1.8 : 1.15));
+            effort = Math.abs(dir);
+            const hip = { x: 200, y: 148 };
+            const lean = dir * (isWarmup ? 0.42 : 0.48);
+            const shoulder = {
+              x: hip.x + Math.sin(lean) * 62,
+              y: hip.y - Math.cos(lean) * 62
+            };
+
+            this.setLimb(this.els.thighL, hip.x - 9, hip.y, 178, 192, 10, 8.5, 'normal');
+            this.setLimb(this.els.calfL, 178, 192, 158, floorY - 5, 8.5, 6.5, 'normal');
+            this.setLimb(this.els.thighR, hip.x + 9, hip.y, 222, 192, 10, 8.5, 'normal');
+            this.setLimb(this.els.calfR, 222, 192, 242, floorY - 5, 8.5, 6.5, 'normal');
+
+            this.setLimb(this.els.torso, hip.x, hip.y, shoulder.x, shoulder.y, 14, 16, 'torso');
+            this.setHead(shoulder.x + Math.sin(lean) * 20, shoulder.y - Math.cos(lean) * 20, lean * 57.3, dir >= 0 ? 1 : -1, true);
+
+            const armAngle = lean + (dir >= 0 ? 0.34 : -0.34);
+            const handX = shoulder.x + Math.sin(armAngle) * 62;
+            const handY = shoulder.y - Math.cos(armAngle) * 62;
+            this.setLimb(this.els.upperarmL, shoulder.x - 12, shoulder.y + 4, shoulder.x - 20, shoulder.y + 34, 8, 6.5, 'normal');
+            this.setLimb(this.els.forearmL, shoulder.x - 20, shoulder.y + 34, shoulder.x - 22, shoulder.y + 60, 6.5, 5.5, 'normal');
+            this.setLimb(this.els.upperarmR, shoulder.x, shoulder.y, (shoulder.x + handX) * 0.5, (shoulder.y + handY) * 0.5, 8.5, 7, isWarmup ? 'secondary' : 'rest');
+            this.setLimb(this.els.forearmR, (shoulder.x + handX) * 0.5, (shoulder.y + handY) * 0.5, handX, handY, 7, 5.5, isWarmup ? 'secondary' : 'rest');
+
+            if (this.els.sideLabel) {
+              const prefix = isWarmup ? 'РАЗМИНКА' : 'РАСТЯЖКА';
+              this.els.sideLabel.textContent = dir >= 0 ? `${prefix}: НАКЛОН ВПРАВО` : `${prefix}: НАКЛОН ВЛЕВО`;
+              this.els.sideLabel.classList.remove('hidden');
+            }
+            break;
+          }
+
+          case 'halo': {
+            const cyclePeriod = 2.6;
+            const cycleIdx = Math.floor(t / cyclePeriod);
+            const isCW = cycleIdx % 2 === 0;
+            const dir = isCW ? 1 : -1;
+            const angle = ((t % cyclePeriod) / cyclePeriod) * Math.PI * 2 * dir;
+            effort = 0.85;
+
+            const hip = { x: 200, y: 150 };
+            const shoulder = { x: 200, y: 90 };
+            const head = { x: 200, y: 66 };
+
+            this.setLimb(this.els.thighL, hip.x - 11, hip.y, 182, 192, 11, 8.5, 'normal');
+            this.setLimb(this.els.calfL, 182, 192, 178, floorY - 5, 8.5, 6.5, 'normal');
+            this.setLimb(this.els.thighR, hip.x + 11, hip.y, 218, 192, 11, 8.5, 'normal');
+            this.setLimb(this.els.calfR, 218, 192, 222, floorY - 5, 8.5, 6.5, 'normal');
+
+            this.setLimb(this.els.torso, hip.x, hip.y, shoulder.x, shoulder.y, 15, 19, 'torso');
+            this.setHead(head.x, head.y, Math.sin(angle) * 4, 1, true);
+
+            const kbX = head.x + Math.sin(angle) * 40;
+            const kbY = head.y - 6 - Math.cos(angle) * 16;
+            const isBehind = Math.cos(angle) < 0;
+
+            const elbowL = this.solveIK(shoulder.x - 16, shoulder.y + 4, kbX - 7, kbY - 6, 31, 29, -1);
+            const elbowR = this.solveIK(shoulder.x + 16, shoulder.y + 4, kbX + 7, kbY - 6, 31, 29, 1);
+
+            this.setLimb(this.els.upperarmL, shoulder.x - 16, shoulder.y + 4, elbowL.x, elbowL.y, 9, 7, 'active');
+            this.setLimb(this.els.forearmL, elbowL.x, elbowL.y, kbX - 7, kbY - 6, 7, 6, 'secondary');
+            this.setLimb(this.els.upperarmR, shoulder.x + 16, shoulder.y + 4, elbowR.x, elbowR.y, 9, 7, 'active');
+            this.setLimb(this.els.forearmR, elbowR.x, elbowR.y, kbX + 7, kbY - 6, 7, 6, 'secondary');
+
+            const kbMarkup = this.kettlebellSVG(kbX, kbY, Math.sin(angle) * 18, '10');
+            if (isBehind) {
+              this.els.propsBack.innerHTML = kbMarkup;
+            } else {
+              this.els.propsFront.innerHTML = kbMarkup;
+            }
+
+            if (this.els.sideLabel) {
+              this.els.sideLabel.textContent = isCW ? 'ХАЛО: ПО ЧАСОВОЙ СТРЕЛКЕ ↻' : 'ХАЛО: ПРОТИВ ЧАСОВОЙ СТРЕЛКИ ↺';
+              this.els.sideLabel.classList.remove('hidden');
+            }
+            break;
+          }
+
+          case 'goblet_squat': {
+            const rep = this.easeSineCycle(t, 2.3);
+            effort = 1 - rep;
+            const foot = { x: 198, y: floorY - 5 };
+            const hip = { x: 186 - rep * 30, y: 150 + rep * 48 };
+            const shoulder = { x: 194 - rep * 10, y: 88 + rep * 45 };
+
+            const knee = this.solveIK(hip.x, hip.y, foot.x, foot.y, 45, 45, -1);
+            const quadState = effort > 0.25 ? 'active' : 'normal';
+            const calfState = effort > 0.25 ? 'secondary' : 'normal';
+
+            this.setLimb(this.els.thighL, hip.x - 4, hip.y, knee.x - 4, knee.y, 11.5, 8.5, 'normal');
+            this.setLimb(this.els.calfL, knee.x - 4, knee.y, foot.x - 4, foot.y, 8.5, 6.5, 'normal');
+            this.setLimb(this.els.thighR, hip.x + 2, hip.y, knee.x + 2, knee.y, 12.5, 9.5, quadState);
+            this.setLimb(this.els.calfR, knee.x + 2, knee.y, foot.x + 2, foot.y, 9.5, 7, calfState);
+
+            this.setLimb(this.els.torso, hip.x, hip.y, shoulder.x, shoulder.y, 14, 17, 'torso');
+            this.setHead(shoulder.x + 3, shoulder.y - 21, 3, 1, true);
+
+            const kbPos = { x: shoulder.x + 24, y: shoulder.y + 18 };
+            const elbow = this.solveIK(shoulder.x, shoulder.y + 6, kbPos.x, kbPos.y, 30, 26, 1);
+            this.setLimb(this.els.upperarmL, shoulder.x - 3, shoulder.y + 6, elbow.x - 3, elbow.y, 8, 7, 'normal');
+            this.setLimb(this.els.forearmL, elbow.x - 3, elbow.y, kbPos.x - 2, kbPos.y, 7, 6, 'normal');
+            this.setLimb(this.els.upperarmR, shoulder.x + 2, shoulder.y + 6, elbow.x, elbow.y, 8.5, 7, 'normal');
+            this.setLimb(this.els.forearmR, elbow.x, elbow.y, kbPos.x, kbPos.y, 7, 6, 'normal');
+
+            this.els.propsFront.innerHTML = this.kettlebellSVG(kbPos.x + 4, kbPos.y + 4, 0, '14');
+            break;
+          }
+
+          case 'pushup_combo': {
+            const setNum = appState.currentSet || 1;
+            const rep = this.easeSineCycle(t, 2.1);
+            effort = 1 - rep;
+
+            if (setNum === 1) {
+              const isFists = Math.floor(t / 4.2) % 2 === 0;
+              const foot = { x: 295, y: floorY - 6 };
+              const hand = { x: 128, y: floorY - (isFists ? 8 : 4) };
+              const shoulder = { x: 132, y: 172 + rep * 36 };
+              const hip = { x: 214, y: (shoulder.y + foot.y) * 0.5 };
+
+              this.setLimb(this.els.thighL, foot.x, foot.y, (foot.x + hip.x) * 0.5, (foot.y + hip.y) * 0.5, 8.5, 10.5, 'normal');
+              this.setLimb(this.els.calfL, (foot.x + hip.x) * 0.5, (foot.y + hip.y) * 0.5, hip.x, hip.y, 10.5, 11, 'normal');
+              this.setLimb(this.els.thighR, foot.x + 3, foot.y + 2, (foot.x + hip.x) * 0.5 + 3, (foot.y + hip.y) * 0.5 + 2, 9, 11, 'normal');
+              this.setLimb(this.els.calfR, (foot.x + hip.x) * 0.5 + 3, (foot.y + hip.y) * 0.5 + 2, hip.x + 3, hip.y + 2, 11, 11.5, 'normal');
+
+              this.setLimb(this.els.torso, hip.x, hip.y, shoulder.x, shoulder.y, 13, 17, effort > 0.3 ? 'active' : 'torso');
+              this.setHead(shoulder.x - 22, shoulder.y - 4, -8, -1, true);
+
+              const elbow = this.solveIK(shoulder.x, shoulder.y, hand.x, hand.y, 34, 34, 1);
+              this.setLimb(this.els.upperarmL, shoulder.x - 4, shoulder.y, elbow.x - 4, elbow.y, 8.5, 7, 'normal');
+              this.setLimb(this.els.forearmL, elbow.x - 4, elbow.y, hand.x - 4, hand.y, 7, 5.5, 'normal');
+              this.setLimb(this.els.upperarmR, shoulder.x + 2, shoulder.y, elbow.x, elbow.y, 9.5, 7.5, effort > 0.3 ? 'secondary' : 'normal');
+              this.setLimb(this.els.forearmR, elbow.x, elbow.y, hand.x, hand.y, 7.5, 6, isFists ? 'secondary' : 'rest');
+
+              if (this.els.sideLabel) {
+                this.els.sideLabel.textContent = isFists ? 'ПОДХОД 1/3: НА КУЛАКАХ' : 'ПОДХОД 1/3: НА ЛАДОНЯХ';
+                this.els.sideLabel.classList.remove('hidden');
+              }
+            } else if (setNum === 2) {
+              const benchY = floorY - 46;
+              this.els.propsBack.innerHTML =
+                `<rect x="275" y="${benchY}" width="55" height="46" rx="4" fill="#1e293b" stroke="#334155"/>` +
+                this.pushupBarSVG(128, floorY);
+
+              const foot = { x: 295, y: benchY - 4 };
+              const hand = { x: 128, y: floorY - 18 };
+              const shoulderY = 166 + rep * 34;
+              const shoulder = { x: 132, y: shoulderY };
+              const hip = { x: 215, y: (shoulderY + foot.y) * 0.48 };
+
+              this.setLimb(this.els.thighL, foot.x, foot.y, (foot.x + hip.x) * 0.5, (foot.y + hip.y) * 0.5, 8.5, 10.5, 'normal');
+              this.setLimb(this.els.calfL, (foot.x + hip.x) * 0.5, (foot.y + hip.y) * 0.5, hip.x, hip.y, 10.5, 11, 'normal');
+              this.setLimb(this.els.thighR, foot.x + 3, foot.y + 2, (foot.x + hip.x) * 0.5 + 3, (foot.y + hip.y) * 0.5 + 2, 9, 11, 'normal');
+              this.setLimb(this.els.calfR, (foot.x + hip.x) * 0.5 + 3, (foot.y + hip.y) * 0.5 + 2, hip.x + 3, hip.y + 2, 11, 11.5, 'normal');
+
+              this.setLimb(this.els.torso, hip.x, hip.y, shoulder.x, shoulder.y, 13, 17, effort > 0.3 ? 'active' : 'torso');
+              this.setHead(shoulder.x - 22, shoulder.y - 2, -6, -1, true);
+
+              const elbow = this.solveIK(shoulder.x, shoulder.y, hand.x, hand.y, 34, 34, 1);
+              this.setLimb(this.els.upperarmL, shoulder.x - 4, shoulder.y, elbow.x - 4, elbow.y, 8.5, 7, 'normal');
+              this.setLimb(this.els.forearmL, elbow.x - 4, elbow.y, hand.x - 4, hand.y, 7, 5.5, 'normal');
+              this.setLimb(this.els.upperarmR, shoulder.x + 2, shoulder.y, elbow.x, elbow.y, 9.5, 7.5, effort > 0.3 ? 'secondary' : 'normal');
+              this.setLimb(this.els.forearmR, elbow.x, elbow.y, hand.x, hand.y, 7.5, 6, 'normal');
+
+              if (this.els.sideLabel) {
+                this.els.sideLabel.textContent = 'ПОДХОД 2/3: НА УПОРАХ (ВЕРХ ГРУДИ)';
+                this.els.sideLabel.classList.remove('hidden');
+              }
+            } else {
+              this.els.propsBack.innerHTML = this.pushupBarSVG(128, floorY);
+
+              const foot = { x: 295, y: floorY - 6 };
+              const hand = { x: 128, y: floorY - 18 };
+              const shoulder = { x: 132, y: 162 + rep * 42 };
+              const hip = { x: 214, y: (shoulder.y + foot.y) * 0.5 };
+
+              this.setLimb(this.els.thighL, foot.x, foot.y, (foot.x + hip.x) * 0.5, (foot.y + hip.y) * 0.5, 8.5, 10.5, 'normal');
+              this.setLimb(this.els.calfL, (foot.x + hip.x) * 0.5, (foot.y + hip.y) * 0.5, hip.x, hip.y, 10.5, 11, 'normal');
+              this.setLimb(this.els.thighR, foot.x + 3, foot.y + 2, (foot.x + hip.x) * 0.5 + 3, (foot.y + hip.y) * 0.5 + 2, 9, 11, 'normal');
+              this.setLimb(this.els.calfR, (foot.x + hip.x) * 0.5 + 3, (foot.y + hip.y) * 0.5 + 2, hip.x + 3, hip.y + 2, 11, 11.5, 'normal');
+
+              this.setLimb(this.els.torso, hip.x, hip.y, shoulder.x, shoulder.y, 13, 17, effort > 0.3 ? 'active' : 'torso');
+              this.setHead(shoulder.x - 22, shoulder.y - 4, -8, -1, true);
+
+              const elbow = this.solveIK(shoulder.x, shoulder.y, hand.x, hand.y, 35, 35, 1);
+              this.setLimb(this.els.upperarmL, shoulder.x - 4, shoulder.y, elbow.x - 4, elbow.y, 8.5, 7, 'normal');
+              this.setLimb(this.els.forearmL, elbow.x - 4, elbow.y, hand.x - 4, hand.y, 7, 5.5, 'normal');
+              this.setLimb(this.els.upperarmR, shoulder.x + 2, shoulder.y, elbow.x, elbow.y, 9.5, 7.5, effort > 0.3 ? 'secondary' : 'normal');
+              this.setLimb(this.els.forearmR, elbow.x, elbow.y, hand.x, hand.y, 7.5, 6, 'normal');
+
+              if (this.els.sideLabel) {
+                this.els.sideLabel.textContent = 'ПОДХОД 3/3: НА УПОРАХ (НИЗ ГРУДИ)';
+                this.els.sideLabel.classList.remove('hidden');
+              }
+            }
+            break;
+          }
+
+          case 'rdl': {
+            const rep = this.easeSineCycle(t, 2.5);
+            effort = 1 - rep;
+            const foot = { x: 196, y: floorY - 5 };
+            const hip = { x: 192 - rep * 24, y: 148 + rep * 6 };
+            const torsoTilt = rep * 1.15;
+            const shoulder = {
+              x: hip.x + Math.sin(torsoTilt) * 64,
+              y: hip.y - Math.cos(torsoTilt) * 64
+            };
+
+            const knee = { x: 194 - rep * 6, y: 193 };
+            const hamState = effort > 0.25 ? 'secondary' : 'normal';
+            const backState = effort > 0.25 ? 'active' : 'torso';
+
+            this.setLimb(this.els.thighL, hip.x - 4, hip.y, knee.x - 3, knee.y, 11.5, 8.5, 'normal');
+            this.setLimb(this.els.calfL, knee.x - 3, knee.y, foot.x - 3, foot.y, 8.5, 6.5, 'normal');
+            this.setLimb(this.els.thighR, hip.x + 2, hip.y, knee.x + 2, knee.y, 12, 9, hamState);
+            this.setLimb(this.els.calfR, knee.x + 2, knee.y, foot.x + 2, foot.y, 9, 7, 'normal');
+
+            this.setLimb(this.els.torso, hip.x, hip.y, shoulder.x, shoulder.y, 15, 18, backState);
+            this.setHead(shoulder.x + Math.sin(torsoTilt) * 18, shoulder.y - Math.cos(torsoTilt) * 18, torsoTilt * 35, 1, true);
+
+            const handX = shoulder.x + 8;
+            const handY = shoulder.y + 62;
+            this.setLimb(this.els.upperarmL, shoulder.x - 3, shoulder.y + 4, handX - 2, shoulder.y + 32, 8.5, 7, 'normal');
+            this.setLimb(this.els.forearmL, handX - 2, shoulder.y + 32, handX - 2, handY, 7, 5.5, 'normal');
+            this.setLimb(this.els.upperarmR, shoulder.x + 2, shoulder.y + 4, handX, shoulder.y + 32, 9, 7.5, 'normal');
+            this.setLimb(this.els.forearmR, handX, shoulder.y + 32, handX, handY, 7.5, 6, 'normal');
+
+            this.els.propsFront.innerHTML = this.kettlebellSVG(handX, handY + 11, 0, '14');
+            break;
+          }
+
+          case 'ab_wheel': {
+            const rep = this.easeSineCycle(t, 2.8);
+            effort = rep;
+            const knee = { x: 112, y: floorY - 6 };
+            const foot = { x: 74, y: floorY - 6 };
+            const wheelX = 168 + rep * 112;
+            const wheelY = floorY - 14;
+
+            const hip = { x: 118 + rep * 58, y: 170 + rep * 38 };
+            const shoulder = { x: 158 + rep * 95, y: 135 + rep * 65 };
+
+            this.setLimb(this.els.calfL, foot.x, foot.y, knee.x, knee.y, 7, 9, 'normal');
+            this.setLimb(this.els.thighL, knee.x, knee.y, hip.x, hip.y, 10, 12, 'normal');
+            this.setLimb(this.els.calfR, foot.x + 3, foot.y + 2, knee.x + 3, knee.y + 2, 7.5, 9.5, 'normal');
+            this.setLimb(this.els.thighR, knee.x + 3, knee.y + 2, hip.x + 3, hip.y + 2, 10.5, 12.5, 'normal');
+
+            this.setLimb(this.els.torso, hip.x, hip.y, shoulder.x, shoulder.y, 14, 16, effort > 0.25 ? 'active' : 'torso');
+            this.setHead(shoulder.x + 18, shoulder.y - 6, 12, 1, true);
+
+            this.setLimb(this.els.upperarmL, shoulder.x - 3, shoulder.y, (shoulder.x + wheelX) * 0.5 - 2, (shoulder.y + wheelY) * 0.5, 8, 6.5, 'normal');
+            this.setLimb(this.els.forearmL, (shoulder.x + wheelX) * 0.5 - 2, (shoulder.y + wheelY) * 0.5, wheelX - 2, wheelY, 6.5, 5.5, 'normal');
+            this.setLimb(this.els.upperarmR, shoulder.x + 2, shoulder.y, (shoulder.x + wheelX) * 0.5 + 2, (shoulder.y + wheelY) * 0.5, 8.5, 7, effort > 0.3 ? 'secondary' : 'normal');
+            this.setLimb(this.els.forearmR, (shoulder.x + wheelX) * 0.5 + 2, (shoulder.y + wheelY) * 0.5, wheelX + 2, wheelY, 7, 6, 'normal');
+
+            this.els.propsFront.innerHTML = `
+              <g transform="translate(${wheelX.toFixed(1)}, ${wheelY}) rotate(${(rep * 360).toFixed(1)})">
+                <circle cx="0" cy="0" r="14" fill="#1e293b" stroke="#ff2a4b" stroke-width="4"/>
+                <line x1="-10" y1="0" x2="10" y2="0" stroke="#fbbf24" stroke-width="2.5"/>
+              </g>
+            `;
+            break;
+          }
+
+          case 'rear_delt_back': {
+            const rep = this.easeSineCycle(t, 2.15);
+            effort = rep;
+
+            const hip = { x: 200, y: 148 };
+            const shoulder = { x: 200, y: 88 - rep * 3 };
+
+            this.setLimb(this.els.thighL, hip.x - 12, hip.y, 184, 192, 11.5, 9, 'normal');
+            this.setLimb(this.els.calfL, 184, 192, 182, floorY - 5, 9, 6.5, 'normal');
+            this.setLimb(this.els.thighR, hip.x + 12, hip.y, 216, 192, 11.5, 9, 'normal');
+            this.setLimb(this.els.calfR, 216, 192, 218, floorY - 5, 9, 6.5, 'normal');
+
+            this.setLimb(this.els.torso, hip.x, hip.y, shoulder.x, shoulder.y, 15.5, 20, 'torso');
+            this.setHead(shoulder.x, shoulder.y - 22, 0, 1, false);
+
+            if (this.els.rearDeltsGroup) {
+              this.els.rearDeltsGroup.setAttribute('opacity', (0.45 + rep * 0.55).toFixed(2));
+              this.els.rearDeltL.setAttribute('cx', (shoulder.x - 19).toFixed(1));
+              this.els.rearDeltL.setAttribute('cy', (shoulder.y + 4).toFixed(1));
+              this.els.rearDeltL.setAttribute('r', (7.5 + rep * 2.5).toFixed(1));
+              this.els.rearDeltR.setAttribute('cx', (shoulder.x + 19).toFixed(1));
+              this.els.rearDeltR.setAttribute('cy', (shoulder.y + 4).toFixed(1));
+              this.els.rearDeltR.setAttribute('r', (7.5 + rep * 2.5).toFixed(1));
+            }
+
+            const kbY = 160 - rep * 40;
+            const handL = { x: 192, y: kbY - 9 };
+            const handR = { x: 208, y: kbY - 9 };
+
+            const elbowSpread = 24 + rep * 26;
+            const elbowY = 124 - rep * 24;
+            const elbowL = { x: shoulder.x - elbowSpread, y: elbowY };
+            const elbowR = { x: shoulder.x + elbowSpread, y: elbowY };
+
+            const deltArmState = effort > 0.25 ? 'active' : 'normal';
+            const forearmState = effort > 0.25 ? 'secondary' : 'normal';
+
+            this.setLimb(this.els.upperarmL, shoulder.x - 18, shoulder.y + 4, elbowL.x, elbowL.y, 10, 7.5, deltArmState);
+            this.setLimb(this.els.forearmL, elbowL.x, elbowL.y, handL.x, handL.y, 7.5, 6, forearmState);
+            this.setLimb(this.els.upperarmR, shoulder.x + 18, shoulder.y + 4, elbowR.x, elbowR.y, 10, 7.5, deltArmState);
+            this.setLimb(this.els.forearmR, elbowR.x, elbowR.y, handR.x, handR.y, 7.5, 6, forearmState);
+
+            this.els.propsFront.innerHTML = this.kettlebellSVG(200, kbY, 0, '10');
+
+            if (this.els.sideLabel) {
+              this.els.sideLabel.textContent = 'ВИД СЗАДИ • ЛОКТИ В СТОРОНЫ И НАЗАД';
+              this.els.sideLabel.classList.remove('hidden');
+            }
+            break;
+          }
+
+          case 'pike': {
+            const rep = this.easeSineCycle(t, 2.2);
+            effort = 1 - rep;
+            const foot = { x: 295, y: floorY - 5 };
+            const hand = { x: 135, y: floorY - 5 };
+            const hip = { x: 215, y: 86 + rep * 12 };
+            const shoulder = { x: 158 - rep * 12, y: 152 + rep * 36 };
+
+            this.setLimb(this.els.thighL, hip.x, hip.y, (hip.x + foot.x) * 0.5, (hip.y + foot.y) * 0.5, 10.5, 8.5, 'normal');
+            this.setLimb(this.els.calfL, (hip.x + foot.x) * 0.5, (hip.y + foot.y) * 0.5, foot.x, foot.y, 8.5, 6.5, 'normal');
+            this.setLimb(this.els.thighR, hip.x + 3, hip.y + 2, (hip.x + foot.x) * 0.5 + 3, (hip.y + foot.y) * 0.5 + 2, 11, 8.5, 'normal');
+            this.setLimb(this.els.calfR, (hip.x + foot.x) * 0.5 + 3, (hip.y + foot.y) * 0.5 + 2, foot.x + 3, foot.y, 8.5, 6.5, 'normal');
+
+            this.setLimb(this.els.torso, hip.x, hip.y, shoulder.x, shoulder.y, 14, 17, 'torso');
+            this.setHead(shoulder.x - 14, shoulder.y + 16, 45, -1, true);
+
+            const elbow = this.solveIK(shoulder.x, shoulder.y, hand.x, hand.y, 38, 38, 1);
+            const pushState = effort > 0.35 ? 'active' : 'normal';
+            const triState = effort > 0.35 ? 'secondary' : 'normal';
+
+            this.setLimb(this.els.upperarmL, shoulder.x - 4, shoulder.y, elbow.x - 4, elbow.y, 9, 7, 'normal');
+            this.setLimb(this.els.forearmL, elbow.x - 4, elbow.y, hand.x - 4, hand.y, 7, 5.5, 'normal');
+            this.setLimb(this.els.upperarmR, shoulder.x + 2, shoulder.y, elbow.x, elbow.y, 10, 8, pushState);
+            this.setLimb(this.els.forearmR, elbow.x, elbow.y, hand.x, hand.y, 8, 6, triState);
+            break;
+          }
+
+          case 'bicep_supination': {
+            const rep = this.easeSineCycle(t, 2.05);
+            effort = rep;
+            const hip = { x: 194, y: 150 };
+            const shoulder = { x: 196, y: 90 };
+
+            this.setLimb(this.els.thighL, hip.x - 4, hip.y, 190, 192, 11, 8.5, 'normal');
+            this.setLimb(this.els.calfL, 190, 192, 190, floorY - 5, 8.5, 6.5, 'normal');
+            this.setLimb(this.els.thighR, hip.x + 4, hip.y, 198, 192, 11, 8.5, 'normal');
+            this.setLimb(this.els.calfR, 198, 192, 200, floorY - 5, 8.5, 6.5, 'normal');
+
+            this.setLimb(this.els.torso, hip.x, hip.y, shoulder.x, shoulder.y, 15, 18, 'torso');
+            this.setHead(shoulder.x + 4, shoulder.y - 22, 0, 1, true);
+
+            const elbow = { x: shoulder.x + 4, y: shoulder.y + 34 };
+            const curlAngle = -1.45 + rep * 2.55;
+            const hand = {
+              x: elbow.x + Math.cos(curlAngle) * 32,
+              y: elbow.y - Math.sin(curlAngle) * 32
+            };
+
+            const bicepState = effort > 0.25 ? 'active' : 'normal';
+            const forearmState = effort > 0.25 ? 'secondary' : 'normal';
+
+            this.setLimb(this.els.upperarmL, shoulder.x - 4, shoulder.y + 4, elbow.x - 4, elbow.y, 9, 7.5, 'normal');
+            this.setLimb(this.els.forearmL, elbow.x - 4, elbow.y, hand.x - 3, hand.y, 7.5, 6, 'normal');
+            this.setLimb(this.els.upperarmR, shoulder.x + 2, shoulder.y + 4, elbow.x, elbow.y, 10, 8, bicepState);
+            this.setLimb(this.els.forearmR, elbow.x, elbow.y, hand.x, hand.y, 8, 6, forearmState);
+
+            const supinationDeg = -rep * 55;
+            this.els.propsFront.innerHTML = this.kettlebellSVG(hand.x + 6, hand.y + 3, supinationDeg, '10');
+
+            if (this.els.sideLabel) {
+              this.els.sideLabel.textContent = rep > 0.55 ? 'ПИК: СУПИНАЦИЯ ЛАДОНЕЙ ВВЕРХ' : 'ПОДЪЁМ ДВУМЯ РУКАМИ ЗА ДУЖКУ';
+              this.els.sideLabel.classList.remove('hidden');
+            }
+            break;
+          }
+        }
+
+        if (this.els.phaseLabel) {
+          if (effort > 0.55) {
+            this.els.phaseLabel.textContent = 'ФАЗА: ПИКОВОЕ СОКРАЩЕНИЕ МЫШЦ';
+            this.els.phaseLabel.style.color = '#ff6b81';
+          } else {
+            this.els.phaseLabel.textContent = 'ФАЗА: КОНТРОЛЬ И РАСТЯЖЕНИЕ';
+            this.els.phaseLabel.style.color = '#94a3b8';
+          }
+        }
+      }
+    };
+
+    /**
+     * ============================================================================
+     * 3. СБАЛАНСИРОВАННАЯ ПРОГРАММА ТРЕНИРОВОК (11 ЭТАПОВ ПО НАГРУЗКЕ МЫШЦ)
+     * ============================================================================
+     */
+    const MUSCLE_NAMES_RU = {
+      front_delts: 'Передние и средние дельты',
+      rear_delts: 'Задние дельты',
+      upper_chest: 'Верх груди (ключичный)',
+      lower_chest: 'Низ и центр груди',
+      triceps: 'Трицепсы',
+      biceps: 'Бицепсы и брахиалис',
+      forearms: 'Предплечья / Запястья',
+      abs: 'Прямая мышца живота и кор',
+      lats: 'Широчайшие спины',
+      traps: 'Трапеции и ромбовидные',
+      lower_back: 'Разгибатели спины (поясница)',
+      quads: 'Квадрицепсы',
+      hamstrings: 'Бицепс бедра',
+      glutes: 'Ягодичные мышцы',
+      calves: 'Икроножные'
+    };
+
+    const WORKOUT_PLAN = {
+      exercises: [
+        {
+          name: 'Разогрев: Бой с тенью',
+          type: 'timed',
+          sets: 1,
+          durationSec: 180,
+          restSec: 25,
+          loadLevel: 'РАЗОГРЕВ • ОТДЫХ 25 СЕК',
+          loadTone: 'teal',
+          equipment: 'БЕЗ ИНВЕНТАРЯ',
+          visual: 'shadowbox',
+          primaryMuscles: ['front_delts', 'abs', 'calves'],
+          secondaryMuscles: ['triceps', 'quads', 'lats'],
+          cue: 'Свободные серийные удары (джеб, кросс, хук, апперкот), лёгкие уклоны и работа на носках.'
+        },
+        {
+          name: 'Суставная разминка и динамическая растяжка',
+          type: 'timed',
+          sets: 1,
+          durationSec: 120,
+          restSec: 30,
+          loadLevel: 'РАЗОГРЕВ • ОТДЫХ 30 СЕК',
+          loadTone: 'teal',
+          equipment: 'РАЗМИНКА',
+          visual: 'warmup',
+          primaryMuscles: ['lats', 'hamstrings', 'front_delts'],
+          secondaryMuscles: ['lower_back', 'quads'],
+          cue: 'Вращения в плечевых суставах, плавные динамические наклоны влево и вправо, подготовка связок.'
+        },
+        {
+          name: 'Хало с гирей 10 кг (вокруг головы в обе стороны)',
+          type: 'reps',
+          sets: 3,
+          repsText: '14 ПОВТОРЕНИЙ',
+          restSec: 35,
+          loadLevel: 'ИЗОЛЯЦИЯ / ПЛЕЧИ • ОТДЫХ 35 СЕК',
+          loadTone: 'teal',
+          equipment: 'ГИРЯ 10 КГ',
+          visual: 'halo',
+          primaryMuscles: ['front_delts', 'traps'],
+          secondaryMuscles: ['abs', 'forearms'],
+          cue: 'Медленно обводите гирю вокруг головы по часовой стрелке и обратно, удерживая рёбра и пресс жёсткими.'
+        },
+        {
+          name: 'Приседания гоблет с гирей 14 кг у груди',
+          type: 'reps',
+          sets: 3,
+          repsText: '18 ПОВТОРЕНИЙ',
+          restSec: 60,
+          loadLevel: 'БАЗА / НОГИ • ОТДЫХ 60 СЕК',
+          loadTone: 'red',
+          equipment: 'ГИРЯ 14 КГ',
+          visual: 'goblet_squat',
+          primaryMuscles: ['quads', 'glutes'],
+          secondaryMuscles: ['hamstrings', 'abs', 'lower_back'],
+          cue: 'Прижмите гирю к груди, локти направьте вниз. Садитесь глубоко, сохраняя пятки плотно на полу.'
+        },
+        {
+          name: 'Отжимания: комбо-блок',
+          type: 'reps',
+          sets: 3,
+          repsText: '15 ПОВТОРЕНИЙ',
+          restSec: 60,
+          loadLevel: 'БАЗА / ГРУДЬ • ОТДЫХ 60 СЕК',
+          loadTone: 'red',
+          equipment: 'ПОЛ / УПОРЫ ДЛЯ ОТЖИМАНИЙ',
+          visual: 'pushup_combo',
+          setVariations: [
+            'Подход 1/3: На ладонях или кулаках',
+            'Подход 2/3: На упорах — верх груди',
+            'Подход 3/3: На упорах — низ груди'
+          ],
+          setCues: [
+            'Подход 1 из 3: выполните на ладонях или кулаках с жёсткой фиксацией запястий и корпуса.',
+            'Подход 2 из 3: поставьте руки на упоры (ноги на возвышении) — акцент на верх груди.',
+            'Подход 3 из 3: глубокие отжимания на упорах с пола ниже уровня рукояток — акцент на низ груди.'
+          ],
+          primaryMuscles: ['upper_chest', 'lower_chest', 'triceps'],
+          secondaryMuscles: ['front_delts', 'abs'],
+          cue: '1-й подход: ладони/кулаки; 2-й: упоры верх груди; 3-й: упоры низ груди.'
+        },
+        {
+          name: 'Тяга гири 14 кг на нижнюю спину (румынская тяга)',
+          type: 'reps',
+          sets: 3,
+          repsText: '16 ПОВТОРЕНИЙ',
+          restSec: 60,
+          loadLevel: 'БАЗА / ПОЯСНИЦА • ОТДЫХ 60 СЕК',
+          loadTone: 'red',
+          equipment: 'ГИРЯ 14 КГ',
+          visual: 'rdl',
+          primaryMuscles: ['lower_back', 'hamstrings'],
+          secondaryMuscles: ['glutes', 'forearms'],
+          cue: 'Отводите таз назад на чуть согнутых ногах с идеально прямой спиной до растяжения задней поверхности бедра.'
+        },
+        {
+          name: 'Колесо (ролик) для пресса',
+          type: 'reps',
+          sets: 3,
+          repsText: '12 ПОВТОРЕНИЙ',
+          restSec: 45,
+          loadLevel: 'СРЕДНЯЯ / КОР • ОТДЫХ 45 СЕК',
+          loadTone: 'amber',
+          equipment: 'РОЛИК ДЛЯ ПРЕССА',
+          visual: 'ab_wheel',
+          primaryMuscles: ['abs'],
+          secondaryMuscles: ['lats', 'front_delts', 'triceps'],
+          cue: 'Подкрутите таз вперёд, не проваливайте поясницу в нижней точке. Возвращайтесь усилием пресса.'
+        },
+        {
+          name: 'Задняя тяга гири 10 кг на заднюю дельту (за спиной)',
+          type: 'reps',
+          sets: 3,
+          repsText: '14 ПОВТОРЕНИЙ',
+          restSec: 35,
+          loadLevel: 'ИЗОЛЯЦИЯ / ЗАДНЯЯ ДЕЛЬТА • ОТДЫХ 35 СЕК',
+          loadTone: 'teal',
+          equipment: 'ГИРЯ 10 КГ (ЗА СПИНОЙ)',
+          visual: 'rear_delt_back',
+          primaryMuscles: ['rear_delts'],
+          secondaryMuscles: ['traps', 'biceps', 'forearms'],
+          cue: 'Возьмите гирю за дужку обеими руками сзади ниже ягодиц. Разводя локти в стороны и назад, тяните вдоль спины.'
+        },
+        {
+          name: 'Пайк-отжимания углом на плечи',
+          type: 'reps',
+          sets: 3,
+          repsText: '12 ПОВТОРЕНИЙ',
+          restSec: 60,
+          loadLevel: 'БАЗА / ПЛЕЧИ • ОТДЫХ 60 СЕК',
+          loadTone: 'red',
+          equipment: 'НА ЛАДОНЯХ',
+          visual: 'pike',
+          primaryMuscles: ['front_delts', 'triceps'],
+          secondaryMuscles: ['upper_chest', 'traps'],
+          cue: 'Поднимите таз углом вверх. Опускайте голову вперёд перед линией ладоней и мощно выжимайте себя вверх.'
+        },
+        {
+          name: 'Тяга гири 10 кг на бицепс двумя руками с супинацией',
+          type: 'reps',
+          sets: 3,
+          repsText: '14 ПОВТОРЕНИЙ',
+          restSec: 35,
+          loadLevel: 'ИЗОЛЯЦИЯ / БИЦЕПС • ОТДЫХ 35 СЕК',
+          loadTone: 'teal',
+          equipment: 'ГИРЯ 10 КГ',
+          visual: 'bicep_supination',
+          primaryMuscles: ['biceps'],
+          secondaryMuscles: ['forearms'],
+          cue: 'Прижмите локти к бокам, удерживая гирю за дужку, и разворачивайте ладони (мизинцы) вверх на пике подъёма.'
+        },
+        {
+          name: 'Финальная растяжка и заминка',
+          type: 'timed',
+          sets: 1,
+          durationSec: 120,
+          restSec: 0,
+          loadLevel: 'ЗАМИНКА • ЗАВЕРШЕНИЕ',
+          loadTone: 'teal',
+          equipment: 'ЗАМИНКА',
+          visual: 'stretch',
+          primaryMuscles: ['rear_delts', 'lats', 'hamstrings'],
+          secondaryMuscles: ['upper_chest', 'glutes', 'lower_back'],
+          cue: 'Плавная статическая растяжка плеч, грудных, широчайших, поясницы и задней поверхности бедра.'
+        }
+      ]
+    };
+
+    /**
+     * ============================================================================
+     * 4. КОНЕЧНЫЙ АВТОМАТ СОСТОЯНИЙ
+     * ============================================================================
+     */
+    const STORAGE_KEY = 'iron_protocol_balanced_v7';
+
+    let appState = {
+      totalWorkouts: 0,
+      streak: 0,
+      lastWorkoutDate: null,
+      isRunning: false,
+      isPaused: false,
+      phase: 'WORK',
+      exerciseIdx: 0,
+      currentSet: 1,
+      timerValue: 0,
+      sessionStartTime: 0,
+      intervalId: null,
+      wakeLock: null
+    };
+
+    function loadProgress() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          appState.totalWorkouts = parsed.totalWorkouts || 0;
+          appState.streak = parsed.streak || 0;
+          appState.lastWorkoutDate = parsed.lastWorkoutDate || null;
+        }
+      } catch (e) {
+        console.warn('Ошибка чтения localStorage:', e);
+      }
+      updateStartScreen();
+    }
+
+    function saveProgress() {
+      const todayStr = new Date().toISOString().slice(0, 10);
+
+      if (appState.lastWorkoutDate !== todayStr) {
+        appState.streak += 1;
+      }
+      appState.totalWorkouts += 1;
+      appState.lastWorkoutDate = todayStr;
+
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          totalWorkouts: appState.totalWorkouts,
+          streak: appState.streak,
+          lastWorkoutDate: appState.lastWorkoutDate
+        }));
+      } catch (e) {
+        console.warn('Ошибка записи localStorage:', e);
+      }
+    }
+
+    async function requestWakeLock() {
+      try {
+        if ('wakeLock' in navigator) {
+          appState.wakeLock = await navigator.wakeLock.request('screen');
+        }
+      } catch (err) {
+        console.log('WakeLock недоступен:', err.message);
+      }
+    }
+
+    function releaseWakeLock() {
+      if (appState.wakeLock) {
+        appState.wakeLock.release().catch(() => {});
+        appState.wakeLock = null;
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 5. ОТРИСОВКА СТАРТОВОГО ЭКРАНА
+     * ============================================================================
+     */
+    function updateStartScreen() {
+      document.getElementById('stat-total').textContent = appState.totalWorkouts;
+      document.getElementById('stat-streak').textContent = `${appState.streak} дн.`;
+
+      const listContainer = document.getElementById('start-exercise-list');
+      listContainer.innerHTML = WORKOUT_PLAN.exercises.map((ex, idx) => {
+        const volumeLabel = ex.type === 'timed'
+          ? `${formatTime(ex.durationSec)}`
+          : `${ex.sets}×${ex.repsText.split(' ')[0]}`;
+
+        const restBadgeColor = ex.restSec >= 60
+          ? 'text-red-400'
+          : ex.restSec >= 40
+            ? 'text-amber-400'
+            : 'text-teal-400';
+
+        const restText = ex.restSec > 0 ? `• отдых ${ex.restSec}с` : '• финал';
+
+        return `
+          <div class="flex items-center justify-between bg-[#070a0f] border border-gray-800/90 rounded-lg px-2.5 py-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="text-[11px] font-mono-num font-bold text-gray-500 w-5 shrink-0">${idx + 1}.</span>
+              <div class="truncate">
+                <div class="text-xs font-bold text-gray-100 truncate">${ex.name}</div>
+                <div class="text-[10px] font-semibold text-gray-400 truncate">
+                  ${ex.equipment} <span class="${restBadgeColor} font-bold">${restText}</span>
+                </div>
+              </div>
+            </div>
+            <span class="text-[10px] font-mono-num font-bold text-gray-300 bg-gray-800/90 px-2 py-0.5 rounded ml-1.5 shrink-0">
+              ${volumeLabel}
+            </span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    /**
+     * ============================================================================
+     * 6. УПРАВЛЕНИЕ ХОДОМ ТРЕНИРОВКИ
+     * ============================================================================
+     */
+    function startWorkout() {
+      AudioEngine.init();
+      requestWakeLock();
+
+      appState.isRunning = true;
+      appState.isPaused = false;
+      appState.exerciseIdx = 0;
+      appState.currentSet = 1;
+      appState.phase = 'WORK';
+      appState.sessionStartTime = Date.now();
+
+      document.getElementById('screen-start').classList.add('hidden');
+      document.getElementById('screen-complete').classList.add('hidden');
+      document.getElementById('screen-workout').classList.remove('hidden');
+      document.getElementById('screen-workout').classList.add('flex');
+
+      const headerSelect = document.getElementById('header-jump-select');
+      if (headerSelect) headerSelect.classList.remove('hidden');
+
+      SVGAthleteAnimator.init();
+      enterWorkPhase(true);
+      startTickLoop();
+    }
+
+    function getCurrentExercise() {
+      return WORKOUT_PLAN.exercises[appState.exerciseIdx];
+    }
+
+    function enterWorkPhase(playGongSound = true) {
+      const ex = getCurrentExercise();
+      appState.phase = 'WORK';
+      appState.isPaused = false;
+
+      if (ex.type === 'timed') {
+        appState.timerValue = ex.durationSec;
+      } else {
+        appState.timerValue = 0;
+      }
+
+      if (playGongSound) {
+        AudioEngine.playGong();
+      }
+      renderWorkoutBoard();
+    }
+
+    function enterRestPhase(restSeconds) {
+      appState.phase = 'REST';
+      appState.isPaused = false;
+      appState.timerValue = restSeconds;
+      AudioEngine.playRestStartChime();
+      renderWorkoutBoard();
+    }
+
+    function startTickLoop() {
+      if (appState.intervalId) clearInterval(appState.intervalId);
+
+      appState.intervalId = setInterval(() => {
+        if (!appState.isRunning || appState.isPaused) return;
+
+        const ex = getCurrentExercise();
+
+        if (appState.phase === 'WORK') {
+          if (ex.type === 'timed') {
+            appState.timerValue -= 1;
+
+            if (appState.timerValue > 0 && appState.timerValue <= 3) {
+              AudioEngine.playCountdownTick();
+            }
+
+            if (appState.timerValue <= 0) {
+              AudioEngine.playGong();
+              advanceAfterSetComplete(false);
+              return;
+            }
+          } else {
+            appState.timerValue += 1;
+          }
+        } else if (appState.phase === 'REST') {
+          appState.timerValue -= 1;
+
+          if (appState.timerValue > 0 && appState.timerValue <= 3) {
+            AudioEngine.playCountdownTick();
+          }
+
+          if (appState.timerValue <= 0) {
+            AudioEngine.playRestEndBeep();
+            setTimeout(() => {
+              if (appState.isRunning) enterWorkPhase(true);
+            }, 350);
+            return;
+          }
+        }
+
+        updateTimerDisplayOnly();
+      }, 1000);
+    }
+
+    function advanceAfterSetComplete(shouldPlayEndGong = true) {
+      const totalExercises = WORKOUT_PLAN.exercises.length;
+      const ex = getCurrentExercise();
+
+      if (shouldPlayEndGong) {
+        AudioEngine.playGong();
+      }
+
+      if (appState.currentSet < ex.sets) {
+        appState.currentSet += 1;
+        enterRestPhase(ex.restSec || 40);
+        return;
+      }
+
+      if (appState.exerciseIdx >= totalExercises - 1) {
+        finishWorkout();
+        return;
+      }
+
+      const restDuration = ex.restSec > 0 ? ex.restSec : 30;
+      appState.exerciseIdx += 1;
+      appState.currentSet = 1;
+      enterRestPhase(restDuration);
+    }
+
+    function handleMainAction() {
+      if (!appState.isRunning) return;
+
+      if (appState.phase === 'WORK') {
+        advanceAfterSetComplete(true);
+      } else if (appState.phase === 'REST') {
+        AudioEngine.playRestEndBeep();
+        setTimeout(() => enterWorkPhase(true), 180);
+      }
+    }
+
+    function handleSecondaryAction() {
+      if (!appState.isRunning) return;
+      const totalExercises = WORKOUT_PLAN.exercises.length;
+
+      if (appState.phase === 'REST') {
+        appState.timerValue += 15;
+        updateTimerDisplayOnly();
+      } else {
+        if (appState.exerciseIdx < totalExercises - 1) {
+          appState.exerciseIdx += 1;
+          appState.currentSet = 1;
+          enterWorkPhase(true);
+        } else {
+          finishWorkout();
+        }
+      }
+    }
+
+    function stepExercise(delta) {
+      if (!appState.isRunning) return;
+      const totalExercises = WORKOUT_PLAN.exercises.length;
+      const targetIdx = appState.exerciseIdx + delta;
+      if (targetIdx >= 0 && targetIdx < totalExercises) {
+        appState.exerciseIdx = targetIdx;
+        appState.currentSet = 1;
+        enterWorkPhase(true);
+      }
+    }
+
+    function togglePause() {
+      if (!appState.isRunning) return;
+      appState.isPaused = !appState.isPaused;
+      const btn = document.getElementById('btn-pause-timer');
+      btn.textContent = appState.isPaused ? '▶ Продолжить (P)' : '⏸ Пауза (P)';
+      btn.classList.toggle('bg-amber-600', appState.isPaused);
+      btn.classList.toggle('text-white', appState.isPaused);
+    }
+
+    /**
+     * ============================================================================
+     * 7. ОТРИСОВКА АКТИВНОГО ТАБЛО, ОКОШКА СЛЕДУЮЩЕГО ЭТАПА И КАРТЫ МЫШЦ
+     * ============================================================================
+     */
+    function renderWorkoutBoard() {
+      const exercises = WORKOUT_PLAN.exercises;
+      const ex = getCurrentExercise();
+      const board = document.getElementById('central-board');
+      const phasePill = document.getElementById('workout-phase-pill');
+      const phaseBanner = document.getElementById('phase-banner');
+      const mainBtn = document.getElementById('btn-main-action');
+      const mainBtnText = document.getElementById('btn-main-action-text');
+      const secBtn = document.getElementById('btn-secondary-action');
+      const loadBadge = document.getElementById('exercise-load-badge');
+      const variationBanner = document.getElementById('set-variation-banner');
+
+      document.getElementById('workout-step-counter').textContent =
+        `Этап ${appState.exerciseIdx + 1} из ${exercises.length}`;
+
+      const jumpSelect = document.getElementById('header-jump-select');
+      if (jumpSelect) {
+        jumpSelect.innerHTML = exercises.map((item, idx) =>
+          `<option value="${idx}" ${idx === appState.exerciseIdx ? 'selected' : ''}>${idx + 1}. ${item.name}</option>`
+        ).join('');
+      }
+
+      const progressPct = ((appState.exerciseIdx + 1) / exercises.length) * 100;
+      document.getElementById('workout-progress-bar').style.width = `${progressPct}%`;
+
+      document.getElementById('exercise-title').textContent = ex.name;
+
+      // Обновление компактного окошка следующего упражнения
+      updateNextExercisePill();
+
+      const setIdx = appState.currentSet - 1;
+      if (ex.setVariations && ex.setVariations[setIdx]) {
+        variationBanner.textContent = ex.setVariations[setIdx];
+        variationBanner.classList.remove('hidden');
+      } else {
+        variationBanner.classList.add('hidden');
+      }
+
+      if (ex.visual === 'pushup_combo') {
+        document.getElementById('exercise-equipment-badge').textContent =
+          appState.currentSet === 1 ? 'ЛАДОНИ ИЛИ КУЛАКИ' : 'УПОРЫ ДЛЯ ОТЖИМАНИЙ';
+      } else {
+        document.getElementById('exercise-equipment-badge').textContent = ex.equipment;
+      }
+
+      const activeCue = (ex.setCues && ex.setCues[setIdx]) ? ex.setCues[setIdx] : ex.cue;
+      document.getElementById('exercise-cue').textContent = activeCue;
+
+      if (loadBadge) {
+        loadBadge.textContent = ex.loadLevel;
+        if (ex.loadTone === 'red') {
+          loadBadge.className = 'px-2 py-0.5 rounded text-[10px] font-extrabold uppercase bg-red-500/15 text-red-300 border border-red-500/30';
+        } else if (ex.loadTone === 'amber') {
+          loadBadge.className = 'px-2 py-0.5 rounded text-[10px] font-extrabold uppercase bg-amber-500/15 text-amber-300 border border-amber-500/30';
+        } else {
+          loadBadge.className = 'px-2 py-0.5 rounded text-[10px] font-extrabold uppercase bg-teal-500/15 text-teal-300 border border-teal-500/30';
+        }
+      }
+
+      SVGAthleteAnimator.setExercise(ex.visual, appState.phase);
+
+      document.getElementById('current-set-num').textContent = appState.currentSet;
+      document.getElementById('total-sets-num').textContent = ex.sets;
+      const blocksHtml = Array.from({ length: ex.sets }, (_, i) => {
+        const setNumber = i + 1;
+        const isDone = setNumber < appState.currentSet;
+        const isCurrent = setNumber === appState.currentSet;
+        if (isDone) {
+          return `<div class="w-11 h-3.5 rounded bg-emerald-500 border border-emerald-300 shadow-sm shadow-emerald-500/50"></div>`;
+        } else if (isCurrent) {
+          const colorCls = appState.phase === 'REST'
+            ? 'bg-teal-400 border-teal-200 animate-pulse'
+            : 'bg-red-500 border-red-300 animate-pulse';
+          return `<div class="w-13 h-4 px-5 rounded ${colorCls} border-2 shadow"></div>`;
+        } else {
+          return `<div class="w-11 h-3.5 rounded bg-gray-800 border border-gray-700"></div>`;
+        }
+      }).join('');
+      document.getElementById('set-blocks-container').innerHTML = blocksHtml;
+
+      board.classList.remove('state-work', 'state-rest', 'state-warmup');
+
+      if (appState.phase === 'WORK') {
+        const isWarmupOrStretch = ex.type === 'timed';
+        board.classList.add(isWarmupOrStretch ? 'state-warmup' : 'state-work');
+
+        phasePill.textContent = isWarmupOrStretch ? 'ТАЙМЕР РАУНДА' : 'РАБОЧИЙ ПОДХОД';
+        phasePill.className = isWarmupOrStretch
+          ? 'px-2.5 py-0.5 rounded-md text-[11px] font-black uppercase tracking-wider bg-amber-500/20 text-amber-400 border border-amber-500/40'
+          : 'px-2.5 py-0.5 rounded-md text-[11px] font-black uppercase tracking-wider bg-red-500/20 text-red-400 border border-red-500/40';
+
+        phaseBanner.textContent = isWarmupOrStretch ? 'ВЫПОЛНЯЙТЕ ПО ТАЙМЕРУ' : 'ВЫПОЛНЯЙТЕ ПОДХОД';
+        phaseBanner.className = isWarmupOrStretch
+          ? 'text-xs font-black uppercase tracking-[0.18em] text-amber-400 mb-0.5'
+          : 'text-xs font-black uppercase tracking-[0.18em] text-red-400 mb-0.5';
+
+        document.getElementById('target-reps-display').textContent =
+          ex.type === 'timed' ? `РАУНД ${formatTime(ex.durationSec)}` : ex.repsText;
+        document.getElementById('target-reps-display').className =
+          'target-fluid font-black text-amber-400 tracking-tight leading-tight';
+
+        document.getElementById('timer-sub-label').textContent =
+          ex.type === 'timed' ? 'ОСТАЛОСЬ ДО ГОНГА' : 'ВРЕМЯ ПОДХОДА (СЕКУНДОМЕР)';
+
+        mainBtn.className = 'btn-primary w-full py-3.5 px-4 rounded-xl bg-red-600 hover:bg-red-500 text-white font-black text-base tracking-wide shadow-lg cursor-pointer flex items-center justify-center gap-2';
+        mainBtnText.textContent = ex.type === 'timed' ? 'ЗАВЕРШИТЬ РАУНД' : 'ПОДХОД ВЫПОЛНЕН';
+        secBtn.textContent = '⏭ Пропустить (→)';
+      } else {
+        board.classList.add('state-rest');
+
+        phasePill.textContent = `ПЕРЕРЫВ • ${ex.restSec} СЕК`;
+        phasePill.className = 'px-2.5 py-0.5 rounded-md text-[11px] font-black uppercase tracking-wider bg-teal-500/20 text-teal-300 border border-teal-500/40';
+
+        phaseBanner.textContent = 'ОТДЫХ И ВОССТАНОВЛЕНИЕ ДЫХАНИЯ';
+        phaseBanner.className = 'text-xs font-black uppercase tracking-[0.18em] text-teal-400 mb-0.5';
+
+        document.getElementById('target-reps-display').textContent = 'ОТДЫХ';
+        document.getElementById('target-reps-display').className =
+          'target-fluid font-black text-teal-300 tracking-tight leading-tight';
+
+        document.getElementById('timer-sub-label').textContent = 'ДО СИГНАЛА ОКОНЧАНИЯ ПЕРЕРЫВА';
+
+        mainBtn.className = 'btn-primary w-full py-3.5 px-4 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-black text-base tracking-wide shadow-lg cursor-pointer flex items-center justify-center gap-2';
+        mainBtnText.textContent = 'ПРОПУСТИТЬ ОТДЫХ';
+        secBtn.textContent = '+15 сек отдыха';
+      }
+
+      const pauseBtn = document.getElementById('btn-pause-timer');
+      pauseBtn.textContent = '⏸ Пауза (P)';
+      pauseBtn.classList.remove('bg-amber-600', 'text-white');
+
+      updateTimerDisplayOnly();
+
+      let primaryList = ex.primaryMuscles;
+      if (ex.visual === 'pushup_combo') {
+        if (appState.currentSet === 2) {
+          primaryList = ['upper_chest', 'triceps'];
+        } else if (appState.currentSet === 3) {
+          primaryList = ['lower_chest', 'triceps'];
+        }
+      }
+      highlightAnatomyMuscles(primaryList, ex.secondaryMuscles);
+    }
+
+    function updateNextExercisePill() {
+      const exercises = WORKOUT_PLAN.exercises;
+      const nextTextEl = document.getElementById('next-exercise-text');
+      const pillEl = document.getElementById('next-exercise-pill');
+      if (!nextTextEl || !pillEl) return;
+
+      const nextIdx = appState.exerciseIdx + 1;
+      if (nextIdx < exercises.length) {
+        const nextEx = exercises[nextIdx];
+        const vol = nextEx.type === 'timed'
+          ? formatTime(nextEx.durationSec)
+          : `${nextEx.sets}×${nextEx.repsText.split(' ')[0]} повт.`;
+        nextTextEl.textContent = `${nextEx.name} (${vol})`;
+        nextTextEl.className = 'text-gray-200 font-bold truncate';
+      } else {
+        nextTextEl.textContent = 'Финиш тренировки';
+        nextTextEl.className = 'text-emerald-400 font-extrabold truncate';
+      }
+    }
+
+    function updateTimerDisplayOnly() {
+      const display = document.getElementById('main-timer-display');
+      display.textContent = formatTime(Math.max(0, appState.timerValue));
+    }
+
+    function highlightAnatomyMuscles(primaryList = [], secondaryList = []) {
+      const allMuscleShapes = document.querySelectorAll('[data-muscle]');
+      allMuscleShapes.forEach((el) => {
+        const mKey = el.getAttribute('data-muscle');
+        el.classList.remove('muscle-primary', 'muscle-secondary');
+        if (primaryList.includes(mKey)) {
+          el.classList.add('muscle-primary');
+        } else if (secondaryList.includes(mKey)) {
+          el.classList.add('muscle-secondary');
+        }
+      });
+
+      const tagsContainer = document.getElementById('muscle-tags-container');
+      if (!tagsContainer) return;
+
+      const primaryHtml = primaryList.map((m) => `
+        <span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-red-500/20 text-red-300 border border-red-500/40">
+          ● ${MUSCLE_NAMES_RU[m] || m}
+        </span>
+      `).join('');
+
+      const secondaryHtml = secondaryList.map((m) => `
+        <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+          ○ ${MUSCLE_NAMES_RU[m] || m}
+        </span>
+      `).join('');
+
+      tagsContainer.innerHTML = primaryHtml + secondaryHtml;
+    }
+
+    function jumpToExercise(indexStr) {
+      if (!appState.isRunning) return;
+      const idx = parseInt(indexStr, 10);
+      if (isNaN(idx) || idx < 0 || idx >= WORKOUT_PLAN.exercises.length) return;
+      appState.exerciseIdx = idx;
+      appState.currentSet = 1;
+      enterWorkPhase(true);
+    }
+
+    function finishWorkout() {
+      appState.isRunning = false;
+      if (appState.intervalId) clearInterval(appState.intervalId);
+      releaseWakeLock();
+
+      saveProgress();
+
+      const elapsedSec = Math.floor((Date.now() - appState.sessionStartTime) / 1000);
+      document.getElementById('complete-duration').textContent = formatTime(elapsedSec);
+      document.getElementById('complete-total-count').textContent = appState.totalWorkouts;
+      document.getElementById('complete-streak-count').textContent = `${appState.streak} дн.`;
+
+      document.getElementById('screen-workout').classList.add('hidden');
+      document.getElementById('screen-workout').classList.remove('flex');
+      document.getElementById('screen-complete').classList.remove('hidden');
+
+      const headerSelect = document.getElementById('header-jump-select');
+      if (headerSelect) headerSelect.classList.add('hidden');
+
+      updateStartScreen();
+    }
+
+    function resetToHome() {
+      document.getElementById('screen-complete').classList.add('hidden');
+      document.getElementById('screen-start').classList.remove('hidden');
+      updateStartScreen();
+    }
+
+    function confirmAbortWorkout() {
+      document.getElementById('modal-abort').classList.remove('hidden');
+    }
+
+    function closeAbortModal() {
+      document.getElementById('modal-abort').classList.add('hidden');
+    }
+
+    function executeAbortWorkout() {
+      closeAbortModal();
+      appState.isRunning = false;
+      if (appState.intervalId) clearInterval(appState.intervalId);
+      releaseWakeLock();
+
+      document.getElementById('screen-workout').classList.add('hidden');
+      document.getElementById('screen-workout').classList.remove('flex');
+      document.getElementById('screen-start').classList.remove('hidden');
+
+      const headerSelect = document.getElementById('header-jump-select');
+      if (headerSelect) headerSelect.classList.add('hidden');
+    }
+
+    function toggleMute() {
+      AudioEngine.muted = !AudioEngine.muted;
+      const btn = document.getElementById('btn-mute');
+      btn.textContent = AudioEngine.muted ? '🔇 Звук ВЫКЛ' : '🔊 Звук ВКЛ';
+      btn.classList.toggle('text-red-400', AudioEngine.muted);
+    }
+
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else {
+        document.exitFullscreen().catch(() => {});
+      }
+    }
+
+    const zoomLevels = ['100%', '85%', '75%'];
+    let currentZoomIdx = 0;
+
+    function cycleZoom() {
+      currentZoomIdx = (currentZoomIdx + 1) % zoomLevels.length;
+      const level = zoomLevels[currentZoomIdx];
+      document.body.classList.remove('zoom-85', 'zoom-75');
+      if (level === '85%') document.body.classList.add('zoom-85');
+      if (level === '75%') document.body.classList.add('zoom-75');
+      document.getElementById('btn-zoom').textContent = `🔍 ${level}`;
+    }
+
+    function formatTime(totalSeconds) {
+      const mins = Math.floor(totalSeconds / 60);
+      const secs = totalSeconds % 60;
+      return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        if (!appState.isRunning && !document.getElementById('screen-start').classList.contains('hidden')) {
+          startWorkout();
+        } else if (appState.isRunning) {
+          handleMainAction();
+        }
+      } else if (e.code === 'KeyP' && appState.isRunning) {
+        togglePause();
+      } else if (e.code === 'ArrowRight' && appState.isRunning) {
+        stepExercise(1);
+      } else if (e.code === 'ArrowLeft' && appState.isRunning) {
+        stepExercise(-1);
+      } else if (e.code === 'KeyM') {
+        toggleMute();
+      }
+    });
+
+    window.addEventListener('DOMContentLoaded', loadProgress);
+  </script>
+</body>
+</html>
